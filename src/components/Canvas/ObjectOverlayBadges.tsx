@@ -126,11 +126,13 @@ export const ObjectOverlayBadges: React.FC<ObjectOverlayBadgesProps> = ({
                 }}
               >
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     onUnlockElement?.(el.id);
                   }}
-                  className={`flex items-center gap-1 px-2 py-0.5 rounded-full shadow-md border text-[11px] font-medium transition-all ${
+                  aria-label={isSelected ? 'Unlock element' : 'Locked element — click to unlock'}
+                  className={`flex items-center gap-1 px-2 py-0.5 rounded-full shadow-md border text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                     isSelected
                       ? 'bg-amber-500 text-slate-950 border-amber-400 font-semibold shadow-amber-500/30'
                       : isDark
@@ -139,7 +141,7 @@ export const ObjectOverlayBadges: React.FC<ObjectOverlayBadgesProps> = ({
                   }`}
                   title="Locked element — Click to unlock (Ctrl+L)"
                 >
-                  <Lock className="w-3 h-3" />
+                  <Lock className="w-3 h-3" aria-hidden="true" />
                   <span>{isSelected ? 'Unlock' : 'Locked'}</span>
                 </button>
               </div>
@@ -155,11 +157,13 @@ export const ObjectOverlayBadges: React.FC<ObjectOverlayBadgesProps> = ({
                 }}
               >
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     onOpenComments(el.id);
                   }}
-                  className={`flex items-center gap-1 px-2 py-1 rounded-full shadow-lg border text-xs font-semibold transition-all ${
+                  aria-label={hasComments ? `${elComments.length} comments — click to view` : 'Add comment'}
+                  className={`flex items-center gap-1 px-2 py-1 rounded-full shadow-lg border text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                     hasComments
                       ? 'bg-indigo-600 hover:bg-indigo-500 text-white border-indigo-400/40 shadow-indigo-600/30'
                       : isDark
@@ -168,8 +172,8 @@ export const ObjectOverlayBadges: React.FC<ObjectOverlayBadgesProps> = ({
                   }`}
                   title={hasComments ? `${elComments.length} comment(s) - Click to view` : 'Add comment'}
                 >
-                  <MessageSquare className="w-3 h-3" />
-                  {hasComments && <span>{elComments.length}</span>}
+                  <MessageSquare className="w-3 h-3" aria-hidden="true" />
+                  {hasComments && <span className="tabular-nums">{elComments.length}</span>}
                 </button>
               </div>
             )}
@@ -206,19 +210,21 @@ export const ObjectOverlayBadges: React.FC<ObjectOverlayBadgesProps> = ({
 
                 {/* Add reaction plus button */}
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     const rect = e.currentTarget.getBoundingClientRect();
                     onOpenEmojiPicker(el.id, { x: rect.left, y: rect.bottom + 4 });
                   }}
-                  className={`w-5 h-5 flex items-center justify-center rounded-full border shadow-md transition-all hover:scale-110 ${
+                  aria-label="Add reaction"
+                  className={`w-6 h-6 flex items-center justify-center rounded-full border shadow-md transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                     isDark
                       ? 'bg-slate-900/90 border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800'
                       : 'bg-white/95 border-slate-300 text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                   }`}
                   title="Add reaction"
                 >
-                  <Plus className="w-3 h-3" />
+                  <Plus className="w-3 h-3" aria-hidden="true" />
                 </button>
               </div>
             )}
