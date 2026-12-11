@@ -12,6 +12,15 @@ import { TemplatesModal } from './components/Modals/TemplatesModal';
 import { Minimap } from './components/Canvas/Minimap';
 import { ToolType, ToolProperties, GridType, CanvasElement, ThemeMode } from './types/whiteboard';
 import { alignElements, distributeElements, generateStarterTemplate } from './utils/canvasTools';
+import {
+  toggleLockCommand,
+  groupElementsCommand,
+  ungroupElementsCommand,
+  duplicateElementsCommand,
+  cutElementsCommand,
+  pasteElementsCommand,
+  deleteUnlockedCommand,
+} from './domain/boardCommands';
 
 /**
  * scribblboard Root Application Component
@@ -74,12 +83,16 @@ export function App() {
     });
   }, []);
 
-  // Synchronize document HTML class for Tailwind dark mode
+  // Synchronize document HTML class and theme-color for Tailwind dark mode
   useEffect(() => {
     if (theme === 'dark') {
       document.documentElement.classList.add('dark');
     } else {
       document.documentElement.classList.remove('dark');
+    }
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', theme === 'dark' ? '#020617' : '#f8fafc');
     }
   }, [theme]);
 
@@ -170,65 +183,21 @@ export function App() {
 
   // Toggle lock status on selected elements (Ctrl+L / Cmd+L)
   const handleToggleLock = useCallback(() => {
-    if (selectedElements.length === 0) return;
-
-    // If any selected item is unlocked, lock all; otherwise unlock all
-    const anyUnlocked = selectedElements.some((el) => !el.locked);
-    const targetLocked = anyUnlocked;
-
-    const updatedElements: CanvasElement[] = selectedElements.map((el) => {
-      const clone = { ...el, updatedAt: Date.now() };
-      if (targetLocked) {
-        clone.locked = true;
-      } else {
-        delete clone.locked;
-      }
-      return clone as CanvasElement;
-    });
-
-    setBatchElements(updatedElements);
-  }, [selectedElements, setBatchElements]);
+    const { updated } = toggleLockCommand(elements, selectedIds);
+    if (updated.length > 0) setBatchElements(updated);
+  }, [elements, selectedIds, setBatchElements]);
 
   // Group selected elements into a single logical group (Ctrl+G / Cmd+G)
   const handleGroupSelected = useCallback(() => {
-    if (selectedElements.length < 2) return;
-
-    const newGroupId = crypto.randomUUID();
-    const updatedElements: CanvasElement[] = selectedElements.map((el) => ({
-      ...el,
-      groupId: newGroupId,
-      updatedAt: Date.now(),
-    } as CanvasElement));
-
-    setBatchElements(updatedElements);
-  }, [selectedElements, setBatchElements]);
+    const { updated } = groupElementsCommand(elements, selectedIds);
+    if (updated.length > 0) setBatchElements(updated);
+  }, [elements, selectedIds, setBatchElements]);
 
   // Ungroup selected elements (Ctrl+Shift+G / Cmd+Shift+G)
   const handleUngroupSelected = useCallback(() => {
-    if (selectedElements.length === 0) return;
-
-    // Collect all group IDs present among selected items
-    const groupIdsToClear = new Set(
-      selectedElements
-        .map((el) => el.groupId)
-        .filter((gid): gid is string => Boolean(gid))
-    );
-
-    if (groupIdsToClear.size === 0) return;
-
-    // Clear groupId for all elements in the board belonging to these groups
-    const elementsToUpdate = elements
-      .filter((el) => el.groupId && groupIdsToClear.has(el.groupId))
-      .map((el) => {
-        const clone = { ...el, updatedAt: Date.now() };
-        delete clone.groupId;
-        return clone as CanvasElement;
-      });
-
-    if (elementsToUpdate.length > 0) {
-      setBatchElements(elementsToUpdate);
-    }
-  }, [elements, selectedElements, setBatchElements]);
+    const { updated } = ungroupElementsCommand(elements, selectedIds);
+    if (updated.length > 0) setBatchElements(updated);
+  }, [elements, selectedIds, setBatchElements]);
 
   // Copy elements to clipboard
   const handleCopy = useCallback(() => {
@@ -239,70 +208,21 @@ export function App() {
 
   // Cut elements (only unlocked elements are cut and deleted; locked elements remain on canvas)
   const handleCut = useCallback(() => {
-    if (selectedElements.length > 0) {
-      const unlockedSelected = selectedElements.filter((el) => !el.locked);
-      if (unlockedSelected.length === 0) {
-        // If ALL selected elements are locked, handleCut is a safe no-op
-        return;
-      }
-      // If MIXED (or all unlocked), copy selection to clipboard, but ONLY delete unlocked elements
-      setClipboard(selectedElements);
-      const unlockedIds = unlockedSelected.map((el) => el.id);
-      deleteElements(unlockedIds);
-      setSelectedIds((prev) => prev.filter((id) => !unlockedIds.includes(id)));
+    const res = cutElementsCommand(elements, selectedIds);
+    if (!res.clipboard) return;
+    setClipboard(res.clipboard);
+    if (res.deletedIds.length > 0) {
+      deleteElements(res.deletedIds);
+      setSelectedIds(res.remainingSelectedIds);
     }
-  }, [selectedElements, deleteElements, setSelectedIds]);
+  }, [elements, selectedIds, deleteElements, setSelectedIds]);
 
   // Paste elements
   const handlePaste = useCallback(
     (point?: { x: number; y: number }) => {
-      if (clipboard.length === 0) return;
-
-      const newElements: CanvasElement[] = [];
-      const newIds: string[] = [];
-
-      // Remap group IDs so pasted group members form their own distinct group
-      const groupMap = new Map<string, string>();
-      clipboard.forEach((el) => {
-        if (el.groupId && !groupMap.has(el.groupId)) {
-          groupMap.set(el.groupId, crypto.randomUUID());
-        }
-      });
-
-      // Calculate bounding center of copied elements
-      let minX = Infinity, minY = Infinity;
-      clipboard.forEach((el) => {
-        minX = Math.min(minX, el.x);
-        minY = Math.min(minY, el.y);
-      });
-
-      clipboard.forEach((el) => {
-        const newId = crypto.randomUUID();
-        newIds.push(newId);
-
-        let targetX = el.x + 25;
-        let targetY = el.y + 25;
-
-        if (point) {
-          const offsetX = el.x - minX;
-          const offsetY = el.y - minY;
-          targetX = point.x + offsetX;
-          targetY = point.y + offsetY;
-        }
-
-        const newGroupId = el.groupId ? groupMap.get(el.groupId) : undefined;
-        newElements.push({
-          ...el,
-          id: newId,
-          groupId: newGroupId,
-          x: targetX,
-          y: targetY,
-          zIndex: getNextZIndex(),
-          updatedAt: Date.now(),
-        });
-      });
-
-      setBatchElements(newElements);
+      const { created, selectedIds: newIds } = pasteElementsCommand(clipboard, getNextZIndex, point);
+      if (created.length === 0) return;
+      setBatchElements(created);
       setSelectedIds(newIds);
     },
     [clipboard, getNextZIndex, setBatchElements]
@@ -310,39 +230,11 @@ export function App() {
 
   // Duplicate selected (only unlocked elements are duplicated; locked elements are shielded)
   const handleDuplicateSelected = useCallback(() => {
-    const targetList = selectedElements.filter((el) => !el.locked);
-    if (targetList.length === 0) return;
-
-    const duplicates: CanvasElement[] = [];
-    const newIds: string[] = [];
-    const groupMap = new Map<string, string>();
-
-    targetList.forEach((el) => {
-      const newId = crypto.randomUUID();
-      newIds.push(newId);
-
-      let newGroupId = el.groupId;
-      if (el.groupId) {
-        if (!groupMap.has(el.groupId)) {
-          groupMap.set(el.groupId, crypto.randomUUID());
-        }
-        newGroupId = groupMap.get(el.groupId);
-      }
-
-      duplicates.push({
-        ...el,
-        id: newId,
-        groupId: newGroupId,
-        x: el.x + 30,
-        y: el.y + 30,
-        zIndex: getNextZIndex(),
-        updatedAt: Date.now(),
-      });
-    });
-
-    setBatchElements(duplicates);
+    const { created, selectedIds: newIds } = duplicateElementsCommand(elements, selectedIds, getNextZIndex);
+    if (created.length === 0) return;
+    setBatchElements(created);
     setSelectedIds(newIds);
-  }, [selectedElements, getNextZIndex, setBatchElements]);
+  }, [elements, selectedIds, getNextZIndex, setBatchElements]);
 
   // Global hotkeys for tools, locking, grouping, clipboard & actions
   useEffect(() => {
@@ -370,11 +262,10 @@ export function App() {
       // Delete / Backspace key (strictly delete only unlocked elements)
       if ((e.key === 'Delete' || e.key === 'Backspace') && selectedIds.length > 0) {
         e.preventDefault();
-        const unlockedSelected = selectedElements.filter((el) => !el.locked);
-        if (unlockedSelected.length > 0) {
-          const unlockedIds = unlockedSelected.map((el) => el.id);
-          deleteElements(unlockedIds);
-          setSelectedIds((prev) => prev.filter((id) => !unlockedIds.includes(id)));
+        const { deletedIds, remainingSelectedIds } = deleteUnlockedCommand(elements, selectedIds);
+        if (deletedIds.length > 0) {
+          deleteElements(deletedIds);
+          setSelectedIds(remainingSelectedIds);
         }
         return;
       }
@@ -572,15 +463,12 @@ export function App() {
 
   // Delete selected (only unlocked elements)
   const handleDeleteSelected = useCallback(() => {
-    if (selectedIds.length > 0) {
-      const unlockedSelected = selectedElements.filter((el) => !el.locked);
-      if (unlockedSelected.length > 0) {
-        const unlockedIds = unlockedSelected.map((el) => el.id);
-        deleteElements(unlockedIds);
-        setSelectedIds((prev) => prev.filter((id) => !unlockedIds.includes(id)));
-      }
+    const { deletedIds, remainingSelectedIds } = deleteUnlockedCommand(elements, selectedIds);
+    if (deletedIds.length > 0) {
+      deleteElements(deletedIds);
+      setSelectedIds(remainingSelectedIds);
     }
-  }, [selectedIds, selectedElements, deleteElements]);
+  }, [elements, selectedIds, deleteElements]);
 
 
   // Reorder layer
@@ -732,6 +620,7 @@ export function App() {
       <ShortcutsModal
         isOpen={isShortcutsOpen}
         onClose={() => setIsShortcutsOpen(false)}
+        theme={theme}
       />
 
       {/* Starter Templates Modal */}

@@ -8,17 +8,25 @@ import { PeerCursors } from './PeerCursors';
 import { ConnectorAnchors } from './ConnectorAnchors';
 import { ObjectOverlayBadges } from './ObjectOverlayBadges';
 import { ContextMenu } from '../ContextMenu/ContextMenu';
-import { exportStageToPNG } from '../../utils/exportUtils';
+import { exportBoard } from '../../utils/exportUtils';
+import {
+  toggleLockCommand,
+  groupElementsCommand,
+  ungroupElementsCommand,
+  duplicateElementsCommand,
+  deleteUnlockedCommand,
+  reorderElementsCommand,
+} from '../../domain/boardCommands';
+import {
+  expandSelectionWithGroups,
+  resolveDragMoveSnap,
+  resolveDragEndBatch,
+} from '../../domain/canvasInteraction';
 import {
   getAllConnectorPoints,
   findNearestConnectorPoint,
   updateAttachedConnectors,
 } from '../../utils/connectorUtils';
-import {
-  calculateSnapping,
-  computeElementBounds,
-  moveFrameWithChildren,
-} from '../../utils/canvasTools';
 
 interface WhiteboardProps {
   elements: CanvasElement[];
@@ -459,7 +467,7 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
         type: 'text',
         x: point.x,
         y: point.y,
-        text: 'Type text here...',
+        text: 'Type text here…',
         fontSize: toolProperties.fontSize || 22,
         fontFamily: 'Inter, sans-serif',
         fill: toolProperties.strokeColor,
@@ -766,9 +774,7 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
     if (!targetEl) return;
 
     // Expand to all group members if the element belongs to a group
-    const groupMemberIds = targetEl.groupId
-      ? elements.filter((el) => el.groupId === targetEl.groupId).map((el) => el.id)
-      : [id];
+    const groupMemberIds = expandSelectionWithGroups(elements, [id]);
 
     if (isShiftOrMeta) {
       setSelectedIds((prev) => {
@@ -788,24 +794,13 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
     const draggedEl = elements.find((el) => el.id === id);
     if (!draggedEl) return;
 
-    // 1. Determine all participating items in the drag
+    // 1 & 2. Expand group members for ALL elements participating in the drag
     let draggingIds = selectedIds.includes(id) ? [...selectedIds] : [id];
     if (draggedEl.groupId && !selectedIds.includes(id)) {
-      draggingIds = elements.filter((el) => el.groupId === draggedEl.groupId).map((el) => el.id);
+      draggingIds = expandSelectionWithGroups(elements, [id]);
       setSelectedIds(draggingIds);
-    }
-
-    // 2. Expand group members for ALL elements participating in the drag
-    const groupIdsInDrag = new Set<string>();
-    draggingIds.forEach((elId) => {
-      const el = elements.find((item) => item.id === elId);
-      if (el?.groupId) groupIdsInDrag.add(el.groupId);
-    });
-    if (groupIdsInDrag.size > 0) {
-      const allGroupMemberIds = elements
-        .filter((el) => el.groupId && groupIdsInDrag.has(el.groupId))
-        .map((el) => el.id);
-      draggingIds = Array.from(new Set([...draggingIds, ...allGroupMemberIds]));
+    } else {
+      draggingIds = expandSelectionWithGroups(elements, draggingIds);
     }
 
     // 3. If ANY participating element is locked, cancel drag immediately
@@ -852,26 +847,26 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
     let targetY = e.target.y();
 
     // Smart Snapping & Alignment Guides (if enabled)
-    if (snapToObjects) {
-      const draggedEl = elements.find((item) => item.id === id);
-      if (draggedEl) {
-        const tempEl: CanvasElement = { ...draggedEl, x: targetX, y: targetY };
-        const draggedBounds = computeElementBounds(tempEl);
-        const otherEls = elements.filter(
-          (item) => item.id !== id && !dragStartPositionsRef.current.has(item.id)
-        );
-        const snap = calculateSnapping(draggedBounds, otherEls, 5);
-
-        if (snap.snappedX !== undefined) {
-          targetX = snap.snappedX;
-          e.target.x(targetX);
-        }
-        if (snap.snappedY !== undefined) {
-          targetY = snap.snappedY;
-          e.target.y(targetY);
-        }
-        setAlignmentGuides(snap.guides);
+    const draggedEl = elements.find((item) => item.id === id);
+    if (draggedEl) {
+      const participatingSet = new Set(dragStartPositionsRef.current.keys());
+      const snapped = resolveDragMoveSnap(
+        elements,
+        draggedEl,
+        { x: targetX, y: targetY },
+        participatingSet,
+        snapToObjects,
+        5
+      );
+      if (snapped.x !== targetX) {
+        targetX = snapped.x;
+        e.target.x(targetX);
       }
+      if (snapped.y !== targetY) {
+        targetY = snapped.y;
+        e.target.y(targetY);
+      }
+      setAlignmentGuides(snapped.guides);
     } else {
       setAlignmentGuides([]);
     }
@@ -918,56 +913,26 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
       return;
     }
 
-    const updatedElements: CanvasElement[] = [];
-
-    dragStartPositionsRef.current.forEach((initial, elId) => {
-      const el = elements.find((item) => item.id === elId);
-      if (!el) return;
-
-      if (el.type === 'pen' || el.type === 'arrow' || el.type === 'line') {
-        const updatedPoints = (initial.points || []).map((p, i) =>
-          i % 2 === 0 ? p + dx : p + dy
-        );
-        const node = layerRef.current?.findOne(`#${elId}`) as Konva.Node | undefined;
+    const initialEntries = Array.from(dragStartPositionsRef.current.values()).map((initial) => {
+      const el = elements.find((item) => item.id === initial.id);
+      if (el && (el.type === 'pen' || el.type === 'arrow' || el.type === 'line')) {
+        const node = layerRef.current?.findOne(`#${initial.id}`) as Konva.Node | undefined;
         node?.position({ x: 0, y: 0 }); // reset node offset
-        updatedElements.push({
-          ...el,
-          points: updatedPoints,
-          updatedAt: Date.now(),
-        } as CanvasElement);
-      } else {
-        updatedElements.push({
-          ...el,
-          x: initial.x + dx,
-          y: initial.y + dy,
-          updatedAt: Date.now(),
-        } as CanvasElement);
       }
+      return {
+        id: initial.id,
+        x: initial.x,
+        y: initial.y,
+        points: initial.points,
+      };
     });
 
-    // Update attached connectors for all moved elements
-    let allToBatch = [...updatedElements];
-    updatedElements.forEach((el) => {
-      const attached = updateAttachedConnectors(el, elements);
-      attached.forEach((att) => {
-        const existingIdx = allToBatch.findIndex((b) => b.id === att.id);
-        if (existingIdx >= 0) {
-          allToBatch[existingIdx] = att;
-        } else {
-          allToBatch.push(att);
-        }
-      });
-    });
-
-    // If dragged element is a Frame, move all its contained child elements by the same delta!
-    const draggedEl = elements.find((el) => el.id === id);
-    if (draggedEl && draggedEl.type === 'frame') {
-      const movedWithChildren = moveFrameWithChildren(draggedEl as any, elements, dx, dy);
-      const childChanges = movedWithChildren.filter(
-        (m) => m.id !== id && !allToBatch.some((b) => b.id === m.id)
-      );
-      allToBatch = [...allToBatch, ...childChanges];
-    }
+    const { updated: allToBatch } = resolveDragEndBatch(
+      elements,
+      initialEntries,
+      { dx, dy },
+      id
+    );
 
     if (allToBatch.length === 1) {
       onSetElement(allToBatch[0]);
@@ -1053,40 +1018,24 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
   // Selected Elements actions for Context Menu
   const selectedElements = elements.filter((el) => selectedIds.includes(el.id));
 
+  const getTargetIds = useCallback(
+    () =>
+      selectedIds.length > 0
+        ? selectedIds
+        : contextMenu?.targetElement
+        ? [contextMenu.targetElement.id]
+        : [],
+    [selectedIds, contextMenu]
+  );
+
   const handleDuplicate = () => {
-    const rawList = selectedElements.length > 0 ? selectedElements : (contextMenu?.targetElement ? [contextMenu.targetElement] : []);
-    // Filter out locked elements: if all are locked, do not duplicate; if mixed, duplicate only unlocked elements
-    const targetList = rawList.filter((el) => !el.locked);
-    if (targetList.length === 0) return;
-
-    const duplicates: CanvasElement[] = [];
-    const newIds: string[] = [];
-    const groupMap = new Map<string, string>();
-
-    targetList.forEach((el) => {
-      const newId = crypto.randomUUID();
-      newIds.push(newId);
-
-      let newGroupId = el.groupId;
-      if (el.groupId) {
-        if (!groupMap.has(el.groupId)) {
-          groupMap.set(el.groupId, crypto.randomUUID());
-        }
-        newGroupId = groupMap.get(el.groupId);
-      }
-
-      duplicates.push({
-        ...el,
-        id: newId,
-        groupId: newGroupId,
-        x: el.x + 30,
-        y: el.y + 30,
-        zIndex: getNextZIndex(),
-        updatedAt: Date.now(),
-      });
-    });
-
-    onSetBatchElements(duplicates);
+    const { created, selectedIds: newIds } = duplicateElementsCommand(
+      elements,
+      getTargetIds(),
+      getNextZIndex
+    );
+    if (created.length === 0) return;
+    onSetBatchElements(created);
     setSelectedIds(newIds);
   };
 
@@ -1099,10 +1048,10 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
 
   const handleDelete = () => {
     if (selectedIds.length > 0) {
-      const deletableIds = selectedIds.filter((id) => !elements.find((el) => el.id === id)?.locked);
-      if (deletableIds.length > 0) {
-        onDeleteElements(deletableIds);
-        setSelectedIds((prev) => prev.filter((id) => !deletableIds.includes(id)));
+      const { deletedIds, remainingSelectedIds } = deleteUnlockedCommand(elements, selectedIds);
+      if (deletedIds.length > 0) {
+        onDeleteElements(deletedIds);
+        setSelectedIds(remainingSelectedIds);
       }
     } else if (contextMenu?.targetElement && !contextMenu.targetElement.locked) {
       onDeleteElement(contextMenu.targetElement.id);
@@ -1111,61 +1060,24 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
 
   // Toggle Lock on Selection or Target
   const handleToggleLock = useCallback(() => {
-    const targetList = selectedElements.length > 0
-      ? selectedElements
-      : (contextMenu?.targetElement ? [contextMenu.targetElement] : []);
-    if (targetList.length === 0) return;
-    const isAllLocked = targetList.every((el) => el.locked);
-    const updated = targetList.map((el) => {
-      const clone = { ...el, updatedAt: Date.now() };
-      if (!isAllLocked) {
-        clone.locked = true;
-      } else {
-        delete clone.locked;
-      }
-      return clone as CanvasElement;
-    });
-    onSetBatchElements(updated);
-  }, [selectedElements, contextMenu, onSetBatchElements]);
+    const { updated } = toggleLockCommand(elements, getTargetIds());
+    if (updated.length > 0) onSetBatchElements(updated);
+  }, [elements, getTargetIds, onSetBatchElements]);
 
   // Group Selection or Target
   const handleGroup = useCallback(() => {
-    const targetList = selectedElements.length > 0
-      ? selectedElements
-      : (contextMenu?.targetElement ? [contextMenu.targetElement] : []);
-    if (targetList.length < 2) return;
-    const newGroupId = crypto.randomUUID();
-    const updated = targetList.map((el) => ({
-      ...el,
-      groupId: newGroupId,
-      updatedAt: Date.now(),
-    } as CanvasElement));
-    onSetBatchElements(updated);
-    setSelectedIds(updated.map((el) => el.id));
-  }, [selectedElements, contextMenu, onSetBatchElements, setSelectedIds]);
+    const { updated, selectedIds: newIds } = groupElementsCommand(elements, getTargetIds());
+    if (updated.length > 0) {
+      onSetBatchElements(updated);
+      setSelectedIds(newIds);
+    }
+  }, [elements, getTargetIds, onSetBatchElements, setSelectedIds]);
 
   // Ungroup Selection or Target
   const handleUngroup = useCallback(() => {
-    const targetList = selectedElements.length > 0
-      ? selectedElements
-      : (contextMenu?.targetElement ? [contextMenu.targetElement] : []);
-    const groupIdsToClear = new Set(
-      targetList
-        .map((el) => el.groupId)
-        .filter((gid): gid is string => Boolean(gid))
-    );
-    if (groupIdsToClear.size === 0) return;
-    const updated = elements
-      .filter((el) => el.groupId && groupIdsToClear.has(el.groupId))
-      .map((el) => {
-        const clone = { ...el, updatedAt: Date.now() };
-        delete clone.groupId;
-        return clone as CanvasElement;
-      });
-    if (updated.length > 0) {
-      onSetBatchElements(updated);
-    }
-  }, [elements, selectedElements, contextMenu, onSetBatchElements]);
+    const { updated } = ungroupElementsCommand(elements, getTargetIds());
+    if (updated.length > 0) onSetBatchElements(updated);
+  }, [elements, getTargetIds, onSetBatchElements]);
 
   // Click-to-Unlock Single Element (Group-Aware)
   const handleUnlockElement = useCallback((elementId: string) => {
@@ -1188,45 +1100,23 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
   }, [elements, onSetElement, onSetBatchElements]);
 
   const handleBringToFront = () => {
-    const maxZ = Math.max(...elements.map((el) => el.zIndex ?? 0), 0);
-    selectedElements.forEach((el, index) => {
-      onSetElement({
-        ...el,
-        zIndex: maxZ + 1 + index,
-        updatedAt: Date.now(),
-      });
-    });
+    const { updated } = reorderElementsCommand(elements, selectedIds, 'front');
+    updated.forEach((el) => onSetElement(el));
   };
 
   const handleSendToBack = () => {
-    const minZ = Math.min(...elements.map((el) => el.zIndex ?? 0), 0);
-    selectedElements.forEach((el, index) => {
-      onSetElement({
-        ...el,
-        zIndex: minZ - 1 - (selectedElements.length - index),
-        updatedAt: Date.now(),
-      });
-    });
+    const { updated } = reorderElementsCommand(elements, selectedIds, 'back');
+    updated.forEach((el) => onSetElement(el));
   };
 
   const handleBringForward = () => {
-    selectedElements.forEach((el) => {
-      onSetElement({
-        ...el,
-        zIndex: (el.zIndex ?? 0) + 1,
-        updatedAt: Date.now(),
-      });
-    });
+    const { updated } = reorderElementsCommand(elements, selectedIds, 'forward');
+    updated.forEach((el) => onSetElement(el));
   };
 
   const handleSendBackward = () => {
-    selectedElements.forEach((el) => {
-      onSetElement({
-        ...el,
-        zIndex: Math.max(0, (el.zIndex ?? 0) - 1),
-        updatedAt: Date.now(),
-      });
-    });
+    const { updated } = reorderElementsCommand(elements, selectedIds, 'backward');
+    updated.forEach((el) => onSetElement(el));
   };
 
   const handleQuickAddSticky = (point: { x: number; y: number }, color: StickyColor = 'yellow') => {
@@ -1254,7 +1144,7 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
       type: 'text',
       x: point.x,
       y: point.y,
-      text: 'Type text here...',
+      text: 'Type text here…',
       fontSize: toolProperties.fontSize || 22,
       fontFamily: 'Inter, sans-serif',
       fill: toolProperties.strokeColor || '#f8fafc',
@@ -1337,10 +1227,10 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
 
   const handleExportCurrentViewport = () => {
     if (stageRef.current) {
-      exportStageToPNG(stageRef.current, {
-        pixelRatio: 2,
-        scope: 'viewport',
-        fileName: `whiteboard-viewport-${Date.now()}.png`,
+      exportBoard('png-viewport', {
+        stage: stageRef.current,
+        elements,
+        boardId: '',
       });
     }
   };
@@ -1524,7 +1414,7 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
 
   return (
     <div
-      className={`relative w-full h-full overflow-hidden select-none ${
+      className={`relative w-full h-full overflow-hidden select-none touch-none ${
         isDark ? 'bg-slate-950' : 'bg-slate-50'
       }`}
       onDragOver={handleDragOver}
@@ -1751,6 +1641,7 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
           canvasPoint={contextMenu.canvasPoint}
           targetElement={contextMenu.targetElement}
           selectedElements={selectedElements}
+          theme={theme}
           onClose={() => setContextMenu(null)}
           onDuplicate={handleDuplicate}
           onDelete={handleDelete}
@@ -1764,11 +1655,12 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
           onExportFrame={(frameId) => {
             const frameEl = elements.find((e) => e.id === frameId);
             if (frameEl && stageRef.current) {
-              exportStageToPNG(stageRef.current, {
-                fileName: `${(frameEl as any).title || 'frame'}.png`,
-                pixelRatio: 2,
-                scope: 'selection',
-                selectedIds: [frameId],
+              exportBoard('png-frame', {
+                stage: stageRef.current,
+                elements,
+                boardId: '',
+                frameId,
+                frameTitle: (frameEl as any).title,
               });
             }
           }}

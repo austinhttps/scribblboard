@@ -236,6 +236,88 @@ export function exportBoardToJson(elements: CanvasElement[], boardId: string) {
   URL.revokeObjectURL(url);
 }
 
+export type BoardExportFormat =
+  | 'png-2x'
+  | 'png-3x'
+  | 'png-viewport'
+  | 'png-frame'
+  | 'jpg'
+  | 'pdf'
+  | 'svg'
+  | 'json';
+
+export interface BoardExportContext {
+  stage?: Konva.Stage | null;
+  elements: CanvasElement[];
+  boardId: string;
+  boardName?: string;
+  theme?: 'dark' | 'light';
+  frameId?: string;
+  frameTitle?: string;
+}
+
+/**
+ * Normalize a board name into a filesystem-safe export slug.
+ */
+export function sanitizeExportFileName(boardName?: string): string {
+  return (boardName || 'whiteboard').toLowerCase().replace(/[^a-z0-9]/gi, '-');
+}
+
+/**
+ * Unified Board Export entry point handling format dispatch, defaults, and filenames.
+ */
+export function exportBoard(format: BoardExportFormat, ctx: BoardExportContext): void {
+  const baseName = sanitizeExportFileName(ctx.boardName);
+
+  switch (format) {
+    case 'png-2x':
+      if (ctx.stage) {
+        exportStageToPNG(ctx.stage, { pixelRatio: 2, scope: 'all', fileName: `${baseName}-all-2x.png` });
+      }
+      break;
+    case 'png-3x':
+      if (ctx.stage) {
+        exportStageToPNG(ctx.stage, { pixelRatio: 3, scope: 'all', fileName: `${baseName}-all-3x.png` });
+      }
+      break;
+    case 'png-viewport':
+      if (ctx.stage) {
+        exportStageToPNG(ctx.stage, { pixelRatio: 1, scope: 'viewport', fileName: `${baseName}-viewport-1x.png` });
+      }
+      break;
+    case 'png-frame':
+      if (ctx.stage && ctx.frameId) {
+        exportStageToPNG(ctx.stage, {
+          pixelRatio: 2,
+          scope: 'selection',
+          selectedIds: [ctx.frameId],
+          fileName: `${ctx.frameTitle || 'frame'}.png`,
+        });
+      }
+      break;
+    case 'jpg':
+      if (ctx.stage) {
+        exportStageToJPG(ctx.stage, { pixelRatio: 2, scope: 'all', fileName: `${baseName}-hq.jpg` });
+      }
+      break;
+    case 'pdf':
+      if (ctx.stage) {
+        exportStageToPDF(ctx.stage, {
+          fileName: `${baseName}-document.pdf`,
+          title: ctx.boardName,
+          theme: ctx.theme,
+        });
+      }
+      break;
+    case 'svg':
+      exportElementsToSVG(ctx.elements, { fileName: `${baseName}-vector.svg`, theme: ctx.theme });
+      break;
+    case 'json':
+      exportBoardToJson(ctx.elements, ctx.boardId);
+      break;
+  }
+}
+
 /**
  * Import board elements from JSON file
  */

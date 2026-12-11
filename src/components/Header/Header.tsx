@@ -12,7 +12,6 @@ import {
   Grid,
   FileJson,
   Upload,
-  Layers,
   User,
   Radio,
   Pencil,
@@ -25,15 +24,14 @@ import {
   CheckCircle2,
   LayoutTemplate,
   Magnet,
+  MoreHorizontal,
+  X,
 } from 'lucide-react';
 import Konva from 'konva';
 import { GridType, CanvasElement, Collaborator, ThemeMode } from '../../types/whiteboard';
 import {
-  exportStageToPNG,
-  exportStageToJPG,
-  exportStageToPDF,
-  exportElementsToSVG,
-  exportBoardToJson,
+  BoardExportFormat,
+  exportBoard,
   importBoardFromJson,
 } from '../../utils/exportUtils';
 
@@ -99,6 +97,8 @@ export const Header: React.FC<HeaderProps> = ({
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [showUserModal, setShowUserModal] = useState(false);
   const [tempUserName, setTempUserName] = useState(localUser.name);
@@ -110,6 +110,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const exportDropdownRef = useRef<HTMLDivElement>(null);
+  const moreDropdownRef = useRef<HTMLDivElement>(null);
 
   const isDark = theme === 'dark';
 
@@ -124,18 +125,34 @@ export const Header: React.FC<HeaderProps> = ({
     }
   }, [isEditingName]);
 
-  // Close export menu when clicking outside
+  // Close dropdown menus when clicking outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (exportDropdownRef.current && !exportDropdownRef.current.contains(e.target as Node)) {
         setShowExportMenu(false);
       }
+      if (moreDropdownRef.current && !moreDropdownRef.current.contains(e.target as Node)) {
+        setShowMoreMenu(false);
+      }
     };
-    if (showExportMenu) {
+    if (showExportMenu || showMoreMenu) {
       window.addEventListener('mousedown', handleClickOutside);
     }
     return () => window.removeEventListener('mousedown', handleClickOutside);
-  }, [showExportMenu]);
+  }, [showExportMenu, showMoreMenu]);
+
+  // Close open header modals on Escape
+  useEffect(() => {
+    if (!showClearConfirm && !showUserModal) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowClearConfirm(false);
+        setShowUserModal(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showClearConfirm, showUserModal]);
 
   const handleSaveName = () => {
     const trimmed = nameInput.trim();
@@ -156,48 +173,14 @@ export const Header: React.FC<HeaderProps> = ({
     setTimeout(() => setCopiedId(false), 2000);
   };
 
-  const cleanFileName = (boardName || 'whiteboard').toLowerCase().replace(/[^a-z0-9]/gi, '-');
-
-  const handleExportPNG = (pixelRatio: number, scope: 'viewport' | 'all') => {
-    if (!stageRef.current) return;
-    exportStageToPNG(stageRef.current, {
-      pixelRatio,
-      scope,
-      fileName: `${cleanFileName}-${scope}-${pixelRatio}x.png`,
-    });
-    setShowExportMenu(false);
-  };
-
-  const handleExportJPG = () => {
-    if (!stageRef.current) return;
-    exportStageToJPG(stageRef.current, {
-      pixelRatio: 2,
-      scope: 'all',
-      fileName: `${cleanFileName}-hq.jpg`,
-    });
-    setShowExportMenu(false);
-  };
-
-  const handleExportPDF = () => {
-    if (!stageRef.current) return;
-    exportStageToPDF(stageRef.current, {
-      fileName: `${cleanFileName}-document.pdf`,
-      title: boardName,
+  const handleExport = (format: BoardExportFormat) => {
+    exportBoard(format, {
+      stage: stageRef.current,
+      elements,
+      boardId,
+      boardName,
       theme,
     });
-    setShowExportMenu(false);
-  };
-
-  const handleExportSVG = () => {
-    exportElementsToSVG(elements, {
-      fileName: `${cleanFileName}-vector.svg`,
-      theme,
-    });
-    setShowExportMenu(false);
-  };
-
-  const handleExportJSON = () => {
-    exportBoardToJson(elements, boardId);
     setShowExportMenu(false);
   };
 
@@ -207,8 +190,9 @@ export const Header: React.FC<HeaderProps> = ({
       try {
         const imported = await importBoardFromJson(file);
         onImportElements(imported);
+        setImportError(null);
       } catch (err: any) {
-        alert(err.message || 'Failed to import JSON file');
+        setImportError(err?.message || 'Unable to import JSON file. Check that it is a valid Scribblboard backup.');
       }
       e.target.value = '';
       setShowExportMenu(false);
@@ -228,12 +212,25 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Left: Brand & Board Management */}
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-600/30 flex-shrink-0">
-            <Layers className="w-4 h-4 text-white" />
+          <div className="w-8 h-8 rounded-xl bg-indigo-500/10 border border-indigo-500/25 flex items-center justify-center flex-shrink-0">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#6366f1"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-4 h-4"
+              aria-hidden="true"
+            >
+              <path d="m18 2 4 4-12 12H6v-4L18 2z" />
+              <path d="m15 5 4 4" />
+            </svg>
           </div>
           <div>
-            <h1 className={`text-sm font-bold flex items-center gap-1.5 ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
-              scribblboard
+            <h1 translate="no" className={`text-sm font-bold tracking-tight flex items-center gap-1.5 ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+              Scribblboard
             </h1>
           </div>
         </div>
@@ -246,6 +243,9 @@ export const Header: React.FC<HeaderProps> = ({
             <input
               ref={nameInputRef}
               type="text"
+              name="boardName"
+              autoComplete="off"
+              aria-label="Board name"
               value={nameInput}
               onChange={(e) => setNameInput(e.target.value)}
               onBlur={handleSaveName}
@@ -256,7 +256,7 @@ export const Header: React.FC<HeaderProps> = ({
                   setIsEditingName(false);
                 }
               }}
-              className={`px-2 py-1 text-xs font-semibold rounded-lg outline-none max-w-[180px] sm:max-w-[220px] ${
+              className={`px-2 py-1 text-xs font-semibold rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 max-w-[180px] sm:max-w-[220px] ${
                 isDark
                   ? 'text-white bg-slate-800 border border-indigo-500'
                   : 'text-slate-900 bg-slate-100 border border-indigo-500'
@@ -266,7 +266,7 @@ export const Header: React.FC<HeaderProps> = ({
           ) : (
             <button
               onClick={() => setIsEditingName(true)}
-              className={`group flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-xl transition-all border border-transparent max-w-[180px] sm:max-w-[220px] ${
+              className={`group flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-xl transition-colors border border-transparent max-w-[180px] sm:max-w-[220px] ${
                 isDark
                   ? 'text-slate-200 hover:text-white hover:bg-slate-800 hover:border-slate-700/60'
                   : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100 hover:border-slate-300'
@@ -300,18 +300,20 @@ export const Header: React.FC<HeaderProps> = ({
               : 'bg-slate-100 border-slate-200'
           }`}
         >
-          <span className={`text-xs font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+          <span className={`text-xs font-mono tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
             ID: <span className={isDark ? 'text-slate-200' : 'text-slate-700'}>{boardId.slice(0, 8)}</span>
           </span>
           <button
+            type="button"
             onClick={handleCopyId}
-            className={`transition-colors ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}
+            aria-label="Copy board ID"
+            className={`p-1.5 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-900'}`}
             title="Copy board ID"
           >
             {copiedId ? (
-              <Check className="w-3.5 h-3.5 text-emerald-500" />
+              <Check className="w-3.5 h-3.5 text-emerald-500" aria-hidden="true" />
             ) : (
-              <Copy className="w-3.5 h-3.5" />
+              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
             )}
           </button>
         </div>
@@ -319,7 +321,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Share Link Button */}
         <button
           onClick={handleCopyLink}
-          className={`flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-xl transition-all shadow-sm ${
+          className={`flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-xl transition-colors shadow-sm ${
             copiedLink
               ? 'bg-emerald-600 text-white'
               : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-indigo-600/20'
@@ -340,7 +342,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* New Board Button */}
         <button
           onClick={onNewBoard}
-          className={`flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-xl border transition-all shadow-sm ${
+          className={`flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-xl border transition-colors shadow-sm ${
             isDark
               ? 'text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 border-slate-700/60'
               : 'text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border-slate-300'
@@ -365,19 +367,23 @@ export const Header: React.FC<HeaderProps> = ({
             }`}
             title="Real-time WebRTC Peer-to-Peer CRDT Sync is active"
           >
-            <Radio className={`w-3 h-3 ${isConnected ? 'text-emerald-500 animate-pulse' : 'text-indigo-500'}`} />
-            {isConnected ? `Live Sync (${totalUsersOnline} Online)` : 'Connecting P2P...'}
+            <Radio className={`w-3 h-3 ${isConnected ? 'text-emerald-500 animate-pulse' : 'text-indigo-500'}`} aria-hidden="true" />
+            {isConnected ? `Live Sync (${totalUsersOnline} Online)` : 'Connecting…'}
           </span>
 
           {/* User & Peer Avatars */}
           <div className="flex items-center -space-x-1.5 overflow-hidden">
             {/* Self Avatar */}
             <button
+              type="button"
               onClick={() => {
                 setTempUserName(localUser.name);
                 setShowUserModal(true);
               }}
-              className="relative group w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white ring-2 ring-slate-900 shadow-sm transition-transform hover:scale-110"
+              aria-label={`Your display name: ${localUser.name}. Click to change.`}
+              className={`relative group w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold text-white ring-2 shadow-sm transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-indigo-500 ${
+                isDark ? 'ring-slate-900' : 'ring-white'
+              }`}
               style={{ backgroundColor: localUser.color }}
               title={`You: ${localUser.name} (Click to change)`}
             >
@@ -390,16 +396,23 @@ export const Header: React.FC<HeaderProps> = ({
               return (
                 <button
                   key={collab.clientId}
+                  type="button"
                   onClick={() => onFollowCollaborator?.(isFollowing ? null : collab.clientId)}
-                  className={`relative group w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white ring-2 transition-transform hover:scale-125 ${
-                    isFollowing ? 'ring-emerald-400 scale-110 shadow-lg' : 'ring-slate-900 shadow-sm'
+                  aria-label={`${collab.name}${isFollowing ? ', following view. Click to stop.' : '. Click to follow view.'}`}
+                  aria-pressed={isFollowing}
+                  className={`relative group w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold text-white ring-2 transition-transform hover:scale-110 focus-visible:outline-none ${
+                    isFollowing
+                      ? 'ring-emerald-400 scale-110 shadow-lg'
+                      : isDark
+                      ? 'ring-slate-900 shadow-sm'
+                      : 'ring-white shadow-sm'
                   }`}
                   style={{ backgroundColor: collab.color }}
                   title={`${collab.name} ${isFollowing ? '(Following - Click to stop)' : '(Click to follow view)'}`}
                 >
                   {collab.name.charAt(0).toUpperCase()}
                   {isFollowing && (
-                    <span className="absolute -top-1 -right-1 w-2 h-2 bg-emerald-400 rounded-full animate-ping" />
+                    <span className="absolute -top-1 -right-1 w-2 h-2 bg-emerald-400 rounded-full animate-ping" aria-hidden="true" />
                   )}
                 </button>
               );
@@ -414,7 +427,7 @@ export const Header: React.FC<HeaderProps> = ({
         {onOpenTemplates && (
           <button
             onClick={onOpenTemplates}
-            className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-xl border transition-all ${
+            className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-xl border transition-colors ${
               isDark
                 ? 'bg-slate-800/80 border-slate-700/60 text-slate-300 hover:text-white hover:bg-slate-700'
                 : 'bg-slate-100 border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-200'
@@ -429,18 +442,21 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Snap to Objects Toggle */}
         {onToggleSnapToObjects && (
           <button
+            type="button"
             onClick={onToggleSnapToObjects}
-            className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-xl border transition-all ${
+            aria-label="Toggle smart snapping guides"
+            aria-pressed={!!snapToObjects}
+            className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
               snapToObjects
                 ? 'bg-indigo-600/20 border-indigo-500/40 text-indigo-400'
                 : isDark
                 ? 'bg-slate-800/80 border-slate-700/60 text-slate-400 hover:text-slate-200'
-                : 'bg-slate-100 border-slate-200 text-slate-500 hover:text-slate-800'
+                : 'bg-slate-100 border-slate-200 text-slate-600 hover:text-slate-900'
             }`}
             title="Toggle Smart Snapping Guides"
           >
-            <Magnet className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Snap</span>
+            <Magnet className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Snap</span>
           </button>
         )}
 
@@ -451,9 +467,11 @@ export const Header: React.FC<HeaderProps> = ({
           }`}
         >
           <button
+            type="button"
             onClick={onUndo}
             disabled={!canUndo}
-            className={`p-1.5 rounded-lg transition-all ${
+            aria-label="Undo (Ctrl+Z)"
+            className={`p-1.5 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
               canUndo
                 ? isDark
                   ? 'text-slate-200 hover:bg-slate-700'
@@ -464,12 +482,14 @@ export const Header: React.FC<HeaderProps> = ({
             }`}
             title="Undo (Ctrl+Z)"
           >
-            <Undo2 className="w-4 h-4" />
+            <Undo2 className="w-4 h-4" aria-hidden="true" />
           </button>
           <button
+            type="button"
             onClick={onRedo}
             disabled={!canRedo}
-            className={`p-1.5 rounded-lg transition-all ${
+            aria-label="Redo (Ctrl+Y / Ctrl+Shift+Z)"
+            className={`p-1.5 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
               canRedo
                 ? isDark
                   ? 'text-slate-200 hover:bg-slate-700'
@@ -480,21 +500,25 @@ export const Header: React.FC<HeaderProps> = ({
             }`}
             title="Redo (Ctrl+Y / Ctrl+Shift+Z)"
           >
-            <Redo2 className="w-4 h-4" />
+            <Redo2 className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Grid Type Selector */}
         <div
-          className={`hidden sm:flex items-center rounded-xl p-0.5 border ${
+          role="group"
+          aria-label="Canvas grid style"
+          className={`hidden lg:flex items-center rounded-xl p-0.5 border ${
             isDark ? 'bg-slate-800/80 border-slate-700/60' : 'bg-slate-100 border-slate-200'
           }`}
         >
           {(['dots', 'grid', 'none'] as GridType[]).map((type) => (
             <button
               key={type}
+              type="button"
               onClick={() => onSetGridType(type)}
-              className={`px-2 py-1 text-xs font-medium rounded-lg capitalize transition-all ${
+              aria-pressed={gridType === type}
+              className={`px-2 py-1 text-xs font-medium rounded-lg capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                 gridType === type
                   ? 'bg-indigo-600 text-white shadow'
                   : isDark
@@ -502,7 +526,7 @@ export const Header: React.FC<HeaderProps> = ({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {type === 'dots' ? <Grid className="w-3.5 h-3.5 inline mr-1" /> : null}
+              {type === 'dots' ? <Grid className="w-3.5 h-3.5 inline mr-1" aria-hidden="true" /> : null}
               {type}
             </button>
           ))}
@@ -510,22 +534,24 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Theme Toggle (Light/Dark Mode) */}
         <button
+          type="button"
           onClick={onToggleTheme}
-          className={`p-1.5 rounded-xl border transition-all ${
+          aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          className={`p-1.5 rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
             isDark
               ? 'text-amber-400 hover:text-amber-300 bg-slate-800 hover:bg-slate-700 border-slate-700/60'
               : 'text-indigo-600 hover:text-indigo-700 bg-slate-100 hover:bg-slate-200 border-slate-300'
           }`}
           title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
         >
-          {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          {isDark ? <Sun className="w-4 h-4" aria-hidden="true" /> : <Moon className="w-4 h-4" aria-hidden="true" />}
         </button>
 
         {/* Export Dropdown */}
         <div className="relative" ref={exportDropdownRef}>
           <button
             onClick={() => setShowExportMenu(!showExportMenu)}
-            className="flex items-center gap-1.5 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-500 px-3 py-1.5 rounded-xl shadow-lg shadow-indigo-600/20 transition-all"
+            className="flex items-center gap-1.5 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-500 px-3 py-1.5 rounded-xl shadow-lg shadow-indigo-600/20 transition-colors"
           >
             <Download className="w-3.5 h-3.5" /> Export
           </button>
@@ -544,8 +570,8 @@ export const Header: React.FC<HeaderProps> = ({
 
               {/* High Res HD PNG */}
               <button
-                onClick={() => handleExportPNG(2, 'all')}
-                className={`flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-all text-left ${
+                onClick={() => handleExport('png-2x')}
+                className={`flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors text-left ${
                   isDark ? 'hover:bg-slate-800 text-slate-200' : 'hover:bg-slate-100 text-slate-800'
                 }`}
               >
@@ -560,8 +586,8 @@ export const Header: React.FC<HeaderProps> = ({
 
               {/* Ultra HD PNG */}
               <button
-                onClick={() => handleExportPNG(3, 'all')}
-                className={`flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-all text-left ${
+                onClick={() => handleExport('png-3x')}
+                className={`flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors text-left ${
                   isDark ? 'hover:bg-slate-800 text-slate-200' : 'hover:bg-slate-100 text-slate-800'
                 }`}
               >
@@ -576,8 +602,8 @@ export const Header: React.FC<HeaderProps> = ({
 
               {/* Viewport PNG */}
               <button
-                onClick={() => handleExportPNG(1, 'viewport')}
-                className={`flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-all text-left ${
+                onClick={() => handleExport('png-viewport')}
+                className={`flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors text-left ${
                   isDark ? 'hover:bg-slate-800 text-slate-200' : 'hover:bg-slate-100 text-slate-800'
                 }`}
               >
@@ -592,8 +618,8 @@ export const Header: React.FC<HeaderProps> = ({
 
               {/* JPEG Image */}
               <button
-                onClick={handleExportJPG}
-                className={`flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-all text-left ${
+                onClick={() => handleExport('jpg')}
+                className={`flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors text-left ${
                   isDark ? 'hover:bg-slate-800 text-slate-200' : 'hover:bg-slate-100 text-slate-800'
                 }`}
               >
@@ -608,8 +634,8 @@ export const Header: React.FC<HeaderProps> = ({
 
               {/* PDF Document */}
               <button
-                onClick={handleExportPDF}
-                className={`flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-all text-left ${
+                onClick={() => handleExport('pdf')}
+                className={`flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors text-left ${
                   isDark ? 'hover:bg-slate-800 text-slate-200' : 'hover:bg-slate-100 text-slate-800'
                 }`}
               >
@@ -624,8 +650,8 @@ export const Header: React.FC<HeaderProps> = ({
 
               {/* Vector SVG (Google Docs/Slides & Microsoft Office) */}
               <button
-                onClick={handleExportSVG}
-                className={`flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-all text-left ${
+                onClick={() => handleExport('svg')}
+                className={`flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors text-left ${
                   isDark ? 'hover:bg-slate-800 text-slate-200' : 'hover:bg-slate-100 text-slate-800'
                 }`}
                 title="Scalable Vector Graphics for Google Docs, Slides, MS Word, PowerPoint, & Illustrator"
@@ -645,8 +671,8 @@ export const Header: React.FC<HeaderProps> = ({
                 Data Backup & Restore
               </div>
               <button
-                onClick={handleExportJSON}
-                className={`flex items-center gap-2 px-3 py-2 text-xs rounded-xl transition-all text-left ${
+                onClick={() => handleExport('json')}
+                className={`flex items-center gap-2 px-3 py-2 text-xs rounded-xl transition-colors text-left ${
                   isDark ? 'hover:bg-slate-800 text-slate-200' : 'hover:bg-slate-100 text-slate-800'
                 }`}
               >
@@ -654,7 +680,7 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className={`flex items-center gap-2 px-3 py-2 text-xs rounded-xl transition-all text-left ${
+                className={`flex items-center gap-2 px-3 py-2 text-xs rounded-xl transition-colors text-left ${
                   isDark ? 'hover:bg-slate-800 text-slate-200' : 'hover:bg-slate-100 text-slate-800'
                 }`}
               >
@@ -675,41 +701,195 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Clear Board */}
         <button
+          type="button"
           onClick={() => setShowClearConfirm(true)}
-          className={`p-1.5 rounded-xl border transition-all ${
+          aria-label="Clear Board"
+          className={`hidden lg:inline-flex p-1.5 rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
             isDark
               ? 'text-slate-400 hover:text-red-400 hover:bg-slate-800 border-slate-800'
-              : 'text-slate-500 hover:text-red-500 hover:bg-slate-100 border-slate-200'
+              : 'text-slate-600 hover:text-red-600 hover:bg-slate-100 border-slate-200'
           }`}
           title="Clear Board"
         >
-          <Trash className="w-4 h-4" />
+          <Trash className="w-4 h-4" aria-hidden="true" />
         </button>
 
         {/* Shortcuts Help Modal Button */}
         <button
+          type="button"
           onClick={onOpenShortcuts}
-          className={`p-1.5 rounded-xl border transition-all ${
+          aria-label="Keyboard Shortcuts and Gestures"
+          className={`hidden lg:inline-flex p-1.5 rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
             isDark
               ? 'text-slate-400 hover:text-white hover:bg-slate-800 border-slate-800'
-              : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100 border-slate-200'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 border-slate-200'
           }`}
           title="Keyboard Shortcuts & Gestures"
         >
-          <HelpCircle className="w-4 h-4" />
+          <HelpCircle className="w-4 h-4" aria-hidden="true" />
         </button>
+
+        {/* Overflow Menu for < lg viewports */}
+        <div className="relative lg:hidden" ref={moreDropdownRef}>
+          <button
+            type="button"
+            onClick={() => setShowMoreMenu((prev) => !prev)}
+            aria-label="More board options"
+            aria-expanded={showMoreMenu}
+            className={`p-1.5 rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+              isDark
+                ? 'text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 border-slate-700/60'
+                : 'text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border-slate-300'
+            }`}
+            title="More options"
+          >
+            <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+          </button>
+
+          {showMoreMenu && (
+            <div
+              className={`absolute right-0 mt-2 w-60 border rounded-2xl shadow-2xl p-2 z-50 flex flex-col gap-1 ${
+                isDark
+                  ? 'bg-slate-900 border-slate-700 text-slate-200'
+                  : 'bg-white border-slate-200 text-slate-800'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  handleCopyId();
+                  setShowMoreMenu(false);
+                }}
+                className={`flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors text-left ${
+                  isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <Copy className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+                  Copy Board ID
+                </span>
+                <span className="font-mono text-[10px] text-slate-400">{boardId.slice(0, 8)}</span>
+              </button>
+
+              {onToggleSnapToObjects && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onToggleSnapToObjects();
+                    setShowMoreMenu(false);
+                  }}
+                  aria-pressed={!!snapToObjects}
+                  className={`flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors text-left ${
+                    isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <Magnet className="w-3.5 h-3.5 text-indigo-400" aria-hidden="true" />
+                    Smart Snapping
+                  </span>
+                  <span className="text-[11px] font-semibold text-indigo-400">
+                    {snapToObjects ? 'On' : 'Off'}
+                  </span>
+                </button>
+              )}
+
+              <div className={`px-3 py-1.5 flex items-center justify-between text-xs ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                <span>Grid</span>
+                <div className="flex items-center gap-1">
+                  {(['dots', 'grid', 'none'] as GridType[]).map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => onSetGridType(type)}
+                      aria-pressed={gridType === type}
+                      className={`px-2 py-0.5 text-[11px] rounded capitalize ${
+                        gridType === type
+                          ? 'bg-indigo-600 text-white'
+                          : isDark
+                          ? 'bg-slate-800 text-slate-400'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {type}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenShortcuts();
+                  setShowMoreMenu(false);
+                }}
+                className={`flex items-center gap-2 px-3 py-2 text-xs rounded-xl transition-colors text-left ${
+                  isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'
+                }`}
+              >
+                <HelpCircle className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+                Keyboard Shortcuts
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMoreMenu(false);
+                  setShowClearConfirm(true);
+                }}
+                className={`flex items-center gap-2 px-3 py-2 text-xs rounded-xl transition-colors text-left ${
+                  isDark ? 'text-red-400 hover:bg-red-950/50' : 'text-red-600 hover:bg-red-50'
+                }`}
+              >
+                <Trash className="w-3.5 h-3.5" aria-hidden="true" />
+                Clear Board
+              </button>
+            </div>
+          )}
+        </div>
       </div>
+
+      {/* Inline JSON Import Error Banner */}
+      {importError &&
+        createPortal(
+          <div
+            role="alert"
+            className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-xl border shadow-xl text-xs font-medium ${
+              isDark
+                ? 'bg-red-950/95 border-red-800 text-red-200'
+                : 'bg-red-50 border-red-200 text-red-800'
+            }`}
+          >
+            <span>{importError}</span>
+            <button
+              type="button"
+              onClick={() => setImportError(null)}
+              aria-label="Dismiss error"
+              className="p-1 rounded-lg hover:bg-red-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>,
+          document.body
+        )}
 
       {/* Clear Confirmation Modal (Centered in window) */}
       {showClearConfirm &&
         createPortal(
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowClearConfirm(false);
+            }}
+          >
             <div
-              className={`border rounded-2xl p-6 max-w-sm w-full shadow-2xl animate-in fade-in zoom-in-95 duration-150 ${
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="clear-confirm-title"
+              className={`border rounded-2xl p-6 max-w-sm w-full max-h-[90vh] overflow-y-auto overscroll-contain shadow-2xl animate-in fade-in zoom-in-95 duration-150 ${
                 isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
               }`}
             >
-              <h3 className={`text-base font-bold mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              <h3 id="clear-confirm-title" className={`text-base font-bold mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 Clear Entire Whiteboard?
               </h3>
               <p className={`text-xs mb-6 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
@@ -718,7 +898,7 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="flex items-center justify-end gap-2">
                 <button
                   onClick={() => setShowClearConfirm(false)}
-                  className={`px-4 py-2 text-xs font-medium rounded-xl transition-all ${
+                  className={`px-4 py-2 text-xs font-medium rounded-xl transition-colors ${
                     isDark
                       ? 'text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700'
                       : 'text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200'
@@ -731,7 +911,7 @@ export const Header: React.FC<HeaderProps> = ({
                     onClearAll();
                     setShowClearConfirm(false);
                   }}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-500 rounded-xl transition-all shadow-lg shadow-red-600/20"
+                  className="px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-500 rounded-xl transition-colors shadow-lg shadow-red-600/20"
                 >
                   Clear Board
                 </button>
@@ -744,9 +924,17 @@ export const Header: React.FC<HeaderProps> = ({
       {/* User Nickname Change Modal */}
       {showUserModal &&
         createPortal(
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowUserModal(false);
+            }}
+          >
             <div
-              className={`border rounded-2xl p-6 max-w-sm w-full shadow-2xl animate-in fade-in zoom-in-95 duration-150 ${
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="user-profile-modal-title"
+              className={`border rounded-2xl p-6 max-w-sm w-full max-h-[90vh] overflow-y-auto overscroll-contain shadow-2xl animate-in fade-in zoom-in-95 duration-150 ${
                 isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
               }`}
             >
@@ -755,24 +943,27 @@ export const Header: React.FC<HeaderProps> = ({
                   className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shadow-md"
                   style={{ backgroundColor: localUser.color }}
                 >
-                  <User className="w-4 h-4" />
+                  <User className="w-4 h-4" aria-hidden="true" />
                 </div>
                 <div>
-                  <h3 className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Your Display Profile</h3>
+                  <h3 id="user-profile-modal-title" className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Your Display Profile</h3>
                   <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Shown to other collaborators in real-time</p>
                 </div>
               </div>
 
               <div className="mb-4">
-                <label className={`block text-xs font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                <label htmlFor="collaborator-nickname-input" className={`block text-xs font-medium mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                   Collaborator Nickname
                 </label>
                 <input
+                  id="collaborator-nickname-input"
                   type="text"
+                  name="nickname"
+                  autoComplete="nickname"
                   value={tempUserName}
                   onChange={(e) => setTempUserName(e.target.value)}
-                  placeholder="Enter your name"
-                  className={`w-full px-3 py-2 border rounded-xl text-xs outline-none focus:border-indigo-500 transition-colors ${
+                  placeholder="e.g. Alex…"
+                  className={`w-full px-3 py-2 border rounded-xl text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors ${
                     isDark
                       ? 'bg-slate-950 border-slate-700 text-white'
                       : 'bg-slate-50 border-slate-300 text-slate-900'
@@ -784,7 +975,7 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="flex items-center justify-end gap-2">
                 <button
                   onClick={() => setShowUserModal(false)}
-                  className={`px-4 py-2 text-xs font-medium rounded-xl transition-all ${
+                  className={`px-4 py-2 text-xs font-medium rounded-xl transition-colors ${
                     isDark
                       ? 'text-slate-300 hover:text-white bg-slate-800'
                       : 'text-slate-700 hover:text-slate-900 bg-slate-100'
@@ -799,7 +990,7 @@ export const Header: React.FC<HeaderProps> = ({
                     }
                     setShowUserModal(false);
                   }}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-xl transition-all shadow-lg shadow-indigo-600/20"
+                  className="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-xl transition-colors shadow-lg shadow-indigo-600/20"
                 >
                   Save
                 </button>
