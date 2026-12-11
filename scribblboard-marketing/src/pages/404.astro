@@ -1,0 +1,42 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout
+  title="Page Not Found — Scribblboard"
+  description="The page you're looking for doesn't exist or has been moved."
+  noindex={true}
+>
+  <section class="bg-dot-grid relative flex min-h-[70vh] items-center justify-center py-20 px-4 sm:px-6 lg:px-8">
+    <div class="mx-auto max-w-xl text-center">
+      <div class="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-indigo-300">
+        404 · Off the Canvas
+      </div>
+
+      <h1 class="mt-6 text-balance text-4xl font-bold tracking-tight text-white sm:text-5xl">
+        Page not found
+      </h1>
+      <p class="font-hand mt-2 text-2xl text-indigo-300">Looks like you panned too far!</p>
+
+      <p class="mt-4 text-base text-slate-300 sm:text-lg leading-relaxed">
+        The page you&rsquo;re looking for doesn&rsquo;t exist or may have been moved.
+        Head back home or jump straight into a board.
+      </p>
+
+      <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
+        <a
+          href="/"
+          class="w-full sm:w-auto inline-flex items-center justify-center rounded-lg border border-slate-700 bg-slate-900 px-6 py-3 text-sm font-semibold text-slate-100 hover:bg-slate-800 hover:border-slate-600 transition-colors"
+        >
+          ← Back to Home
+        </a>
+        <a
+          href="https://app.board.austinmirando.com"
+          class="w-full sm:w-auto inline-flex items-center justify-center rounded-lg bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 transition-colors"
+        >
+          Open App →
+        </a>
+      </div>
+    </div>
+  </section>
+</Layout>
