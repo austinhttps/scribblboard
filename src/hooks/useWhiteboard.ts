@@ -35,8 +35,11 @@ export function useWhiteboard() {
 
     const unsubscribeElements = whiteboardService.subscribe((updatedElements) => {
       setElements(updatedElements);
-      setCanUndo(whiteboardService.canUndo());
-      setCanRedo(whiteboardService.canRedo());
+    });
+
+    const unsubscribeUndo = whiteboardService.subscribeUndoState(({ canUndo: u, canRedo: r }) => {
+      setCanUndo(u);
+      setCanRedo(r);
     });
 
     const unsubscribeComments = whiteboardService.subscribeComments((updatedComments) => {
@@ -56,6 +59,7 @@ export function useWhiteboard() {
       unsubscribeCollaborators();
       unsubscribeBoardName();
       unsubscribeElements();
+      unsubscribeUndo();
       unsubscribeComments();
       window.removeEventListener('popstate', handlePopState);
     };
@@ -79,32 +83,22 @@ export function useWhiteboard() {
 
   const setElement = useCallback((element: CanvasElement) => {
     whiteboardService.setElement(element);
-    setCanUndo(whiteboardService.canUndo());
-    setCanRedo(whiteboardService.canRedo());
   }, []);
 
   const setBatchElements = useCallback((elementsList: CanvasElement[]) => {
     whiteboardService.setElements(elementsList);
-    setCanUndo(whiteboardService.canUndo());
-    setCanRedo(whiteboardService.canRedo());
   }, []);
 
   const transact = useCallback((fn: () => void) => {
     whiteboardService.transact(fn);
-    setCanUndo(whiteboardService.canUndo());
-    setCanRedo(whiteboardService.canRedo());
   }, []);
 
   const deleteElement = useCallback((id: string) => {
     whiteboardService.deleteElement(id);
-    setCanUndo(whiteboardService.canUndo());
-    setCanRedo(whiteboardService.canRedo());
   }, []);
 
   const deleteElements = useCallback((ids: string[]) => {
     whiteboardService.deleteElements(ids);
-    setCanUndo(whiteboardService.canUndo());
-    setCanRedo(whiteboardService.canRedo());
   }, []);
 
   const toggleReaction = useCallback((elementId: string, emoji: string) => {
@@ -129,22 +123,14 @@ export function useWhiteboard() {
 
   const clearAll = useCallback(() => {
     whiteboardService.clearAll();
-    setCanUndo(whiteboardService.canUndo());
-    setCanRedo(whiteboardService.canRedo());
   }, []);
 
   const undo = useCallback(() => {
-    const res = whiteboardService.undo();
-    setCanUndo(whiteboardService.canUndo());
-    setCanRedo(whiteboardService.canRedo());
-    return res;
+    return whiteboardService.undo();
   }, []);
 
   const redo = useCallback(() => {
-    const res = whiteboardService.redo();
-    setCanUndo(whiteboardService.canUndo());
-    setCanRedo(whiteboardService.canRedo());
-    return res;
+    return whiteboardService.redo();
   }, []);
 
   const updateCursor = useCallback((pos: { x: number; y: number } | null) => {

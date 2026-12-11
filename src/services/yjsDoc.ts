@@ -1,7 +1,11 @@
 import * as Y from 'yjs';
-import { IndexeddbPersistence } from 'y-indexeddb';
-import { WebsocketProvider } from 'y-websocket';
 import { CanvasElement, Collaborator, CommentThread, CommentReply, ReactionItem } from '../types/whiteboard';
+import {
+  BoardAdapters,
+  PersistenceAdapter,
+  SyncAdapter,
+  createBrowserYjsAdapters,
+} from './boardAdapters';
 
 const USER_COLORS = [
   '#6366f1', // Indigo
@@ -30,8 +34,9 @@ const USER_NAMES = [
  */
 export class WhiteboardService {
   private doc: Y.Doc | null = null;
-  private indexeddbProvider: IndexeddbPersistence | null = null;
-  private wsProvider: WebsocketProvider | null = null;
+  private persistenceAdapter: PersistenceAdapter | null = null;
+  private syncAdapter: SyncAdapter | null = null;
+  private readonly adapters: BoardAdapters;
   private elementsMap: Y.Map<CanvasElement> | null = null;
   private commentsMap: Y.Map<CommentThread> | null = null;
   private metaMap: Y.Map<any> | null = null;
@@ -47,8 +52,18 @@ export class WhiteboardService {
   private boardNameListeners: Set<(name: string) => void> = new Set();
   private collaboratorListeners: Set<(collaborators: Collaborator[]) => void> = new Set();
   private connectionListeners: Set<(isConnected: boolean) => void> = new Set();
+  private undoStateListeners: Set<(state: { canUndo: boolean; canRedo: boolean }) => void> = new Set();
 
-  constructor() {
+  constructor(
+    adapters: BoardAdapters = createBrowserYjsAdapters(),
+    initialUser?: { id: string; name: string; color: string }
+  ) {
+    this.adapters = adapters;
+    if (initialUser) {
+      this.localUser = { ...initialUser };
+      return;
+    }
+
     // Generate or retrieve persistent user identity for this browser
     const storedName = localStorage.getItem('collab_user_name');
     const storedColor = localStorage.getItem('collab_user_color');
@@ -131,12 +146,9 @@ export class WhiteboardService {
     this.commentsMap = this.doc.getMap<CommentThread>('canvas-comments');
     this.metaMap = this.doc.getMap('board-metadata');
 
-    // 3. Connect local persistence with IndexedDB
-    const dbName = `whiteboard-board-${boardId}`;
-    this.indexeddbProvider = new IndexeddbPersistence(dbName, this.doc);
-
-    // Handle IndexedDB load event
-    this.indexeddbProvider.on('synced', () => {
+    // 3. Connect persistence adapter
+    this.persistenceAdapter = this.adapters.createPersistence(boardId, this.doc);
+    this.persistenceAdapter?.onSynced(() => {
       this.isLoaded = true;
       this.notifyLoadListeners(true);
       this.notifyChangeListeners();
@@ -144,29 +156,13 @@ export class WhiteboardService {
       this.notifyBoardNameListeners();
     });
 
-    // 4. Connect Real-time WebSocket Provider for instant live multi-user collaboration
-    const roomName = `collab-board-v3-${boardId}`;
-    
-    this.wsProvider = new WebsocketProvider(
-      'wss://demos.yjs.dev/ws',
-      roomName,
-      this.doc,
-      { connect: true }
-    );
-
-    // Setup User Presence & Awareness
-    this.wsProvider.awareness.setLocalStateField('user', {
-      name: this.localUser.name,
-      color: this.localUser.color,
-    });
-
-    this.wsProvider.on('status', ({ status }: { status: 'connected' | 'connecting' | 'disconnected' }) => {
-      const connected = status === 'connected';
+    // 4. Connect sync adapter
+    this.syncAdapter = this.adapters.createSync(boardId, this.doc, this.localUser);
+    this.syncAdapter?.onStatus((connected) => {
       this.isConnected = connected;
       this.notifyConnectionListeners(connected);
     });
-
-    this.wsProvider.on('sync', (isSynced: boolean) => {
+    this.syncAdapter?.onSync((isSynced) => {
       if (isSynced) {
         this.isLoaded = true;
         this.notifyLoadListeners(true);
@@ -175,9 +171,7 @@ export class WhiteboardService {
         this.notifyBoardNameListeners();
       }
     });
-
-    // Listen to Peer Awareness updates (collaborators & live cursors)
-    this.wsProvider.awareness.on('change', () => {
+    this.syncAdapter?.onAwarenessChange(() => {
       this.notifyCollaboratorListeners();
     });
 
@@ -185,10 +179,12 @@ export class WhiteboardService {
     this.undoManager = new Y.UndoManager(this.elementsMap, {
       trackedOrigins: new Set([null, undefined, 'local']),
     });
+    this.notifyUndoStateListeners();
 
     // 6. Subscribe to CRDT state changes
     this.elementsMap.observe(() => {
       this.notifyChangeListeners();
+      this.notifyUndoStateListeners();
     });
 
     this.commentsMap.observe(() => {
@@ -241,24 +237,21 @@ export class WhiteboardService {
    * Update local cursor position for awareness broadcast to peers
    */
   public updateCursor(pos: { x: number; y: number } | null): void {
-    if (!this.wsProvider) return;
-    this.wsProvider.awareness.setLocalStateField('cursor', pos);
+    this.syncAdapter?.setLocalAwarenessField('cursor', pos);
   }
 
   /**
    * Update local viewport coordinates & zoom for presenter follow mode
    */
   public updateViewport(viewport: { x: number; y: number; scale: number }): void {
-    if (!this.wsProvider) return;
-    this.wsProvider.awareness.setLocalStateField('viewport', viewport);
+    this.syncAdapter?.setLocalAwarenessField('viewport', viewport);
   }
 
   /**
    * Broadcast temporary laser trail in awareness without polluting persistent CRDT state
    */
   public updateLaserTrail(trail: { points: number[]; color: string; timestamp: number } | null): void {
-    if (!this.wsProvider) return;
-    this.wsProvider.awareness.setLocalStateField('laserTrail', trail);
+    this.syncAdapter?.setLocalAwarenessField('laserTrail', trail);
   }
 
   /**
@@ -266,13 +259,13 @@ export class WhiteboardService {
    */
   public updateUserName(name: string): void {
     this.localUser.name = name;
-    localStorage.setItem('collab_user_name', name);
-    if (this.wsProvider) {
-      this.wsProvider.awareness.setLocalStateField('user', {
-        name: this.localUser.name,
-        color: this.localUser.color,
-      });
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('collab_user_name', name);
     }
+    this.syncAdapter?.setLocalAwarenessField('user', {
+      name: this.localUser.name,
+      color: this.localUser.color,
+    });
   }
 
   public getLocalUser(): { name: string; color: string; id: string } {
@@ -283,39 +276,21 @@ export class WhiteboardService {
    * Get active remote collaborators
    */
   public getCollaborators(): Collaborator[] {
-    if (!this.wsProvider) return [];
-
-    const states = this.wsProvider.awareness.getStates();
-    const collaborators: Collaborator[] = [];
-    const localClientId = this.doc?.clientID;
-
-    states.forEach((state: any, clientId: number) => {
-      if (clientId !== localClientId && state.user) {
-        collaborators.push({
-          clientId,
-          name: state.user.name || 'Collaborator',
-          color: state.user.color || '#6366f1',
-          cursor: state.cursor || undefined,
-          viewport: state.viewport || undefined,
-          laserTrail: state.laserTrail || undefined,
-        });
-      }
-    });
-
-    return collaborators;
+    if (!this.syncAdapter) return [];
+    return this.syncAdapter.getCollaborators(this.doc?.clientID);
   }
 
   /**
    * Clean up document and providers when switching boards or unmounting.
    */
   public cleanup(): void {
-    if (this.wsProvider) {
-      this.wsProvider.destroy();
-      this.wsProvider = null;
+    if (this.syncAdapter) {
+      this.syncAdapter.destroy();
+      this.syncAdapter = null;
     }
-    if (this.indexeddbProvider) {
-      this.indexeddbProvider.destroy();
-      this.indexeddbProvider = null;
+    if (this.persistenceAdapter) {
+      this.persistenceAdapter.destroy();
+      this.persistenceAdapter = null;
     }
     if (this.undoManager) {
       this.undoManager.destroy();
@@ -573,6 +548,7 @@ export class WhiteboardService {
   public undo(): boolean {
     if (this.undoManager && this.undoManager.undoStack.length > 0) {
       this.undoManager.undo();
+      this.notifyUndoStateListeners();
       return true;
     }
     return false;
@@ -584,6 +560,7 @@ export class WhiteboardService {
   public redo(): boolean {
     if (this.undoManager && this.undoManager.redoStack.length > 0) {
       this.undoManager.redo();
+      this.notifyUndoStateListeners();
       return true;
     }
     return false;
@@ -671,6 +648,24 @@ export class WhiteboardService {
     return () => {
       this.boardNameListeners.delete(listener);
     };
+  }
+
+  /**
+   * Subscribe to undo/redo availability changes.
+   */
+  public subscribeUndoState(
+    listener: (state: { canUndo: boolean; canRedo: boolean }) => void
+  ): () => void {
+    this.undoStateListeners.add(listener);
+    listener({ canUndo: this.canUndo(), canRedo: this.canRedo() });
+    return () => {
+      this.undoStateListeners.delete(listener);
+    };
+  }
+
+  private notifyUndoStateListeners(): void {
+    const state = { canUndo: this.canUndo(), canRedo: this.canRedo() };
+    this.undoStateListeners.forEach((listener) => listener(state));
   }
 
   private notifyChangeListeners(): void {

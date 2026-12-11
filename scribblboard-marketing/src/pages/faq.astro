@@ -1,0 +1,111 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+const title = 'FAQ — Scribblboard';
+const description =
+  'Answers to common questions about Scribblboard accounts, real-time collaboration, offline saving, exports, privacy, and plans.';
+
+const faqs = [
+  {
+    question: 'Do I need an account to try Scribblboard?',
+    answer:
+      'No. You can open a board and start drawing immediately without signing up. Share the board URL to collaborate with others in real time right away. Creating a free account is only needed when you want to organize up to 3 active cloud boards across devices.',
+  },
+  {
+    question: 'How does real-time collaboration and offline saving work?',
+    answer:
+      'Scribblboard syncs edits conflict-free in real time using CRDTs (Yjs), so multiple people can draw, move objects, leave comments, and follow live cursors simultaneously. Every board is also saved locally in your browser via IndexedDB, meaning you can keep working offline and changes sync automatically once you reconnect.',
+  },
+  {
+    question: 'What export formats are supported?',
+    answer:
+      'On the Free plan, you can export standard PNG images and full JSON backups of your board. Pro adds high-resolution PNG (up to 3x Ultra-HD), clean SVG vectors, and multi-page PDF exports for presentations and documentation.',
+  },
+  {
+    question: 'How are my boards stored and kept private?',
+    answer:
+      'Local guest boards live directly in your browser’s IndexedDB storage and are only shared when you send someone the board link. With upcoming cloud accounts and Pro, you will also get private boards, password-protected share links, and granular View-only or Edit permissions.',
+  },
+  {
+    question: 'What happens if I exceed the 3-board limit on the Free plan?',
+    answer:
+      'Your existing boards are never deleted. You can archive or export older boards as JSON backups to free up active cloud slots, keep working on local browser boards, or upgrade to Pro for unlimited cloud boards.',
+  },
+  {
+    question: 'Can I cancel or switch plans anytime?',
+    answer:
+      'Yes. Once paid plans launch, you can upgrade, downgrade, or cancel at any time with no lock-in contracts. If you cancel, you retain access through the end of your current billing period and can always export your boards.',
+  },
+];
+---
+
+<Layout title={title} description={description} canonicalPath="/faq">
+  <!-- Header -->
+  <section class="bg-dot-grid border-b border-slate-800/80">
+    <div class="mx-auto max-w-4xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8 text-center">
+      <p class="text-sm font-semibold uppercase tracking-wider text-indigo-400">FAQ</p>
+      <h1 class="mt-3 text-balance text-3xl font-bold tracking-tight text-white sm:text-5xl">
+        Frequently asked questions
+      </h1>
+      <p class="mx-auto mt-4 max-w-2xl text-base text-slate-300 sm:text-lg">
+        Everything you need to know about how Scribblboard works, how your data is stored, and what is included in each plan.
+      </p>
+    </div>
+  </section>
+
+  <!-- Native HTML Accordion (Zero JS) -->
+  <section class="mx-auto max-w-3xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
+    <div class="space-y-4">
+      {faqs.map((item, idx) => (
+        <details
+          class="group rounded-2xl border border-slate-800 bg-slate-900/60 transition-colors open:border-slate-700 open:bg-slate-900"
+          open={idx === 0}
+        >
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-5 text-left text-base font-semibold text-white hover:text-indigo-300 transition-colors [&::-webkit-details-marker]:hidden">
+            <span>{item.question}</span>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              class="h-5 w-5 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180 group-open:text-indigo-400"
+              aria-hidden="true"
+            >
+              <path
+                fill-rule="evenodd"
+                d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z"
+                clip-rule="evenodd"
+              />
+            </svg>
+          </summary>
+          <div class="px-6 pb-6 text-sm leading-relaxed text-slate-300">
+            {item.answer}
+          </div>
+        </details>
+      ))}
+    </div>
+  </section>
+
+  <!-- Bottom CTA -->
+  <section class="mx-auto max-w-4xl px-4 pb-16 sm:px-6 sm:pb-20 lg:px-8">
+    <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-8 text-center sm:p-10">
+      <h2 class="text-2xl font-bold tracking-tight text-white">Still have questions?</h2>
+      <p class="mx-auto mt-2 max-w-xl text-sm text-slate-400 sm:text-base">
+        Jump straight into a blank canvas or reach out to our team directly.
+      </p>
+      <div class="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4">
+        <a
+          href="https://app.board.austinmirando.com"
+          class="inline-flex w-full sm:w-auto items-center justify-center rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 transition-colors"
+        >
+          Open <span translate="no">Scribblboard</span> →
+        </a>
+        <a
+          href="mailto:support@austinmirando.com"
+          class="inline-flex w-full sm:w-auto items-center justify-center rounded-xl border border-slate-700 bg-slate-800 px-6 py-3 text-sm font-semibold text-slate-200 hover:bg-slate-700 hover:text-white transition-colors"
+        >
+          Email support@austinmirando.com
+        </a>
+      </div>
+    </div>
+  </section>
+</Layout>

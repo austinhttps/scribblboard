@@ -57,7 +57,7 @@ export const MainToolbar: React.FC<MainToolbarProps> = ({
 
   return (
     <div
-      className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 backdrop-blur-md border p-1.5 rounded-2xl shadow-2xl transition-all ${
+      className={`fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 max-w-[calc(100vw-1.5rem)] overflow-x-auto overscroll-x-contain backdrop-blur-md border p-1.5 rounded-2xl shadow-2xl transition-colors ${
         isDark
           ? 'bg-slate-900/90 border-slate-700/70 text-slate-300'
           : 'bg-white/90 border-slate-200 text-slate-700'
@@ -68,9 +68,12 @@ export const MainToolbar: React.FC<MainToolbarProps> = ({
         return (
           <button
             key={tool.id}
+            type="button"
             onClick={() => onSelectTool(tool.id)}
             title={`${tool.label} (${tool.shortcut})`}
-            className={`group relative flex items-center justify-center w-10 h-10 rounded-xl transition-all ${
+            aria-label={`${tool.label} (${tool.shortcut})`}
+            aria-pressed={isActive}
+            className={`group relative shrink-0 flex items-center justify-center w-10 h-10 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
               isActive
                 ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
                 : isDark
@@ -78,9 +81,9 @@ export const MainToolbar: React.FC<MainToolbarProps> = ({
                 : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
-            {tool.icon}
+            <span aria-hidden="true">{tool.icon}</span>
             <span
-              className={`absolute -top-10 scale-0 group-hover:scale-100 transition-all text-xs font-medium px-2 py-1 rounded shadow-lg border pointer-events-none whitespace-nowrap ${
+              className={`absolute -top-10 origin-bottom scale-0 opacity-0 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100 transition-[transform,opacity] text-xs font-medium px-2 py-1 rounded shadow-lg border pointer-events-none whitespace-nowrap ${
                 isDark
                   ? 'bg-slate-900 text-slate-200 border-slate-700'
                   : 'bg-white text-slate-800 border-slate-200'
@@ -99,21 +102,23 @@ export const MainToolbar: React.FC<MainToolbarProps> = ({
         );
       })}
 
-      <div className={`w-[1px] h-6 mx-1 ${isDark ? 'bg-slate-700/60' : 'bg-slate-200'}`} />
+      <div className={`w-[1px] h-6 mx-1 shrink-0 ${isDark ? 'bg-slate-700/60' : 'bg-slate-200'}`} />
 
       {/* Image Upload Button */}
       <button
+        type="button"
         onClick={() => fileInputRef.current?.click()}
-        title="Upload Image"
-        className={`group relative flex items-center justify-center w-10 h-10 rounded-xl transition-all ${
+        title="Insert Image"
+        aria-label="Insert Image"
+        className={`group relative shrink-0 flex items-center justify-center w-10 h-10 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
           isDark
             ? 'text-slate-300 hover:text-white hover:bg-slate-800'
             : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
         }`}
       >
-        <ImageIcon className="w-5 h-5" />
+        <ImageIcon className="w-5 h-5" aria-hidden="true" />
         <span
-          className={`absolute -top-10 scale-0 group-hover:scale-100 transition-all text-xs font-medium px-2 py-1 rounded shadow-lg border pointer-events-none whitespace-nowrap ${
+          className={`absolute -top-10 origin-bottom scale-0 opacity-0 group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100 transition-[transform,opacity] text-xs font-medium px-2 py-1 rounded shadow-lg border pointer-events-none whitespace-nowrap ${
             isDark
               ? 'bg-slate-900 text-slate-200 border-slate-700'
               : 'bg-white text-slate-800 border-slate-200'

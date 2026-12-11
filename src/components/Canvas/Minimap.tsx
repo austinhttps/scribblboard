@@ -88,30 +88,35 @@ export const Minimap: React.FC<MinimapProps> = ({
 
   return (
     <div
-      className={`fixed bottom-6 right-6 z-30 flex flex-col rounded-xl overflow-hidden shadow-2xl border backdrop-blur-md transition-all ${
+      className={`fixed bottom-6 right-6 z-30 flex flex-col rounded-xl overflow-hidden shadow-2xl border backdrop-blur-md transition-colors ${
         isDark ? 'bg-slate-900/90 border-slate-700/80' : 'bg-white/95 border-slate-200'
       }`}
     >
-      <div
-        className={`flex items-center justify-between px-3 py-1.5 cursor-pointer text-xs font-semibold select-none ${
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        aria-label={isOpen ? 'Collapse radar minimap' : 'Expand radar minimap'}
+        className={`flex w-full items-center justify-between px-3 py-1.5 cursor-pointer text-xs font-semibold select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
           isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-700'
         }`}
         onClick={() => setIsOpen(!isOpen)}
       >
         <div className="flex items-center gap-1.5">
-          <Map className="w-3.5 h-3.5 text-indigo-500" />
+          <Map className="w-3.5 h-3.5 text-indigo-500" aria-hidden="true" />
           <span>Radar</span>
         </div>
-        <button className="p-0.5 hover:text-indigo-400">
+        <span className="p-0.5 hover:text-indigo-400" aria-hidden="true">
           {isOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
-        </button>
-      </div>
+        </span>
+      </button>
 
       {isOpen && (
         <canvas
           ref={canvasRef}
           width={MINIMAP_WIDTH}
           height={MINIMAP_HEIGHT}
+          role="img"
+          aria-label="Board radar minimap"
           onClick={handleMinimapClick}
           className="cursor-crosshair block"
         />

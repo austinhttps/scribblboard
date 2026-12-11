@@ -1,0 +1,253 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+  canonicalPath?: string;
+  noindex?: boolean;
+}
+
+const { title, description, canonicalPath, noindex = false } = Astro.props;
+
+const siteBase = Astro.site ?? new URL('https://board.austinmirando.com');
+const canonicalUrl = new URL(canonicalPath ?? Astro.url.pathname, siteBase).toString();
+const currentYear = new Date().getFullYear();
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#020617" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <link rel="canonical" href={canonicalUrl} />
+
+    <!-- OpenGraph -->
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonicalUrl} />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <!-- Google Fonts: Inter (400-700) & Caveat (600) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 antialiased">
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-lg focus:bg-indigo-600 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+    >
+      Skip to content
+    </a>
+    <!-- Sticky Top Navigation -->
+    <header class="sticky top-0 z-50 backdrop-blur bg-slate-950/80 border-b border-slate-800/80">
+      <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <div class="flex h-16 items-center justify-between">
+          <!-- Brand Logo -->
+          <a href="/" class="flex items-center gap-2.5 text-slate-100 hover:text-white transition-colors">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#6366f1"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="h-6 w-6 shrink-0"
+              aria-hidden="true"
+            >
+              <path d="m18 2 4 4-12 12H6v-4L18 2z" />
+              <path d="m15 5 4 4" />
+            </svg>
+            <span translate="no" class="text-lg font-bold tracking-tight">Scribblboard</span>
+          </a>
+
+          <!-- Desktop Nav Links -->
+          <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-slate-300" aria-label="Primary">
+            <a href="/#features" class="hover:text-white transition-colors">Features</a>
+            <a href="/pricing" class="hover:text-white transition-colors">Pricing</a>
+            <a href="/faq" class="hover:text-white transition-colors">FAQ</a>
+          </nav>
+
+          <!-- Desktop CTA + Mobile Menu -->
+          <div class="flex items-center gap-3">
+            <a
+              href="https://app.board.austinmirando.com"
+              class="hidden sm:inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 transition-colors"
+            >
+              Open App →
+            </a>
+
+            <!-- Zero-JS Mobile Menu -->
+            <details id="mobile-nav-menu" class="relative md:hidden">
+              <summary
+                class="list-none cursor-pointer inline-flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900/80 p-2 text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+                aria-label="Toggle navigation menu"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="h-5 w-5"
+                  aria-hidden="true"
+                >
+                  <line x1="4" x2="20" y1="6" y2="6" />
+                  <line x1="4" x2="20" y1="12" y2="12" />
+                  <line x1="4" x2="20" y1="18" y2="18" />
+                </svg>
+              </summary>
+              <div class="absolute right-0 mt-2 w-56 rounded-xl border border-slate-800 bg-slate-900 p-2 shadow-xl">
+                <nav class="flex flex-col gap-1 text-sm font-medium text-slate-300" aria-label="Mobile">
+                  <a href="/#features" class="rounded-lg px-3 py-2 hover:bg-slate-800 hover:text-white transition-colors">
+                    Features
+                  </a>
+                  <a href="/pricing" class="rounded-lg px-3 py-2 hover:bg-slate-800 hover:text-white transition-colors">
+                    Pricing
+                  </a>
+                  <a href="/faq" class="rounded-lg px-3 py-2 hover:bg-slate-800 hover:text-white transition-colors">
+                    FAQ
+                  </a>
+                  <div class="my-1 border-t border-slate-800"></div>
+                  <a
+                    href="https://app.board.austinmirando.com"
+                    class="rounded-lg bg-indigo-600 px-3 py-2 text-center font-semibold text-white hover:bg-indigo-500 transition-colors"
+                  >
+                    Open App →
+                  </a>
+                </nav>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Page Content -->
+    <main id="main" class="flex-1">
+      <slot />
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800/80 bg-slate-950">
+      <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
+        <div class="grid grid-cols-1 gap-8 sm:grid-cols-2 md:grid-cols-4">
+          <div class="sm:col-span-2">
+            <a href="/" class="inline-flex items-center gap-2.5 text-slate-100">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#6366f1"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="h-5 w-5 shrink-0"
+                aria-hidden="true"
+              >
+                <path d="m18 2 4 4-12 12H6v-4L18 2z" />
+                <path d="m15 5 4 4" />
+              </svg>
+              <span translate="no" class="text-base font-bold tracking-tight">Scribblboard</span>
+            </a>
+            <p class="mt-3 max-w-xs text-sm text-slate-400">
+              Fast, collaborative infinite canvas for sketching, diagramming, and thinking visually.
+            </p>
+            <p class="mt-4 text-sm text-slate-400">
+              Support:{' '}
+              <a href="mailto:support@austinmirando.com" class="text-indigo-400 hover:text-indigo-300 transition-colors">
+                support@austinmirando.com
+              </a>
+            </p>
+          </div>
+
+          <div>
+            <h3 class="text-sm font-semibold text-slate-200">Product</h3>
+            <ul class="mt-3 space-y-2 text-sm text-slate-400">
+              <li>
+                <a href="https://app.board.austinmirando.com" class="hover:text-white transition-colors">
+                  Open App
+                </a>
+              </li>
+              <li>
+                <a href="/#features" class="hover:text-white transition-colors">
+                  Features
+                </a>
+              </li>
+              <li>
+                <a href="/pricing" class="hover:text-white transition-colors">
+                  Pricing
+                </a>
+              </li>
+              <li>
+                <a href="/faq" class="hover:text-white transition-colors">
+                  FAQ
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 class="text-sm font-semibold text-slate-200">Legal</h3>
+            <ul class="mt-3 space-y-2 text-sm text-slate-400">
+              <li>
+                <a href="/privacy" class="hover:text-white transition-colors">
+                  Privacy Policy
+                </a>
+              </li>
+              <li>
+                <a href="/terms" class="hover:text-white transition-colors">
+                  Terms of Service
+                </a>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="mt-10 border-t border-slate-800/80 pt-6 text-xs text-slate-400">
+          © {currentYear} Scribblboard. All rights reserved.
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      const mobileMenu = document.getElementById('mobile-nav-menu') as HTMLDetailsElement | null;
+      if (mobileMenu) {
+        mobileMenu.querySelectorAll('a').forEach((link) => {
+          link.addEventListener('click', () => {
+            mobileMenu.open = false;
+          });
+        });
+        document.addEventListener('click', (e) => {
+          if (mobileMenu.open && !mobileMenu.contains(e.target as Node)) {
+            mobileMenu.open = false;
+          }
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && mobileMenu.open) {
+            mobileMenu.open = false;
+          }
+        });
+      }
+    </script>
+  </body>
+</html>

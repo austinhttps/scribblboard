@@ -59,8 +59,10 @@ export const EmojiPickerPopover: React.FC<EmojiPickerPopoverProps> = ({
   return (
     <div
       ref={popoverRef}
+      role="dialog"
+      aria-label="Emoji reactions"
       style={style}
-      className={`z-50 p-2.5 rounded-2xl shadow-2xl border backdrop-blur-xl animate-in fade-in zoom-in-95 duration-100 select-none ${
+      className={`z-50 p-2.5 rounded-2xl shadow-2xl border backdrop-blur-xl overscroll-contain animate-in fade-in zoom-in-95 duration-100 select-none ${
         isDark
           ? 'bg-slate-900/95 border-slate-700/80 text-white'
           : 'bg-white/95 border-slate-200 text-slate-800'
@@ -73,11 +75,13 @@ export const EmojiPickerPopover: React.FC<EmojiPickerPopoverProps> = ({
         {POPULAR_REACTIONS.map((emoji) => (
           <button
             key={emoji}
+            type="button"
+            aria-label={`React with ${emoji}`}
             onClick={() => {
               onSelectEmoji(emoji);
               onClose();
             }}
-            className={`w-8 h-8 flex items-center justify-center text-lg rounded-xl transition-all hover:scale-125 ${
+            className={`w-8 h-8 flex items-center justify-center text-lg rounded-xl transition-transform hover:scale-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
               isDark ? 'hover:bg-slate-800' : 'hover:bg-slate-100'
             }`}
           >
