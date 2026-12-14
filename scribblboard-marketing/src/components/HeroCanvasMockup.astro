@@ -32,6 +32,9 @@
         <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
         Synced locally
       </span>
+      <span class="hidden md:inline-flex items-center rounded-full bg-slate-800/80 px-2 py-0.5 text-[10px] font-medium text-slate-300 border border-slate-700/70">
+        Try dragging a note or click Laser
+      </span>
     </div>
 
     <!-- Presence Avatars + Share Pill -->
@@ -54,7 +57,10 @@
   </div>
 
   <!-- Canvas Surface -->
-  <div class="bg-dot-grid relative min-h-[340px] sm:min-h-[410px] p-5 sm:p-8 select-none">
+  <div id="hero-sandbox-surface" class="bg-dot-grid relative min-h-[340px] sm:min-h-[410px] p-5 sm:p-8 select-none overflow-hidden">
+    <svg id="hero-laser-svg" class="pointer-events-none absolute inset-0 h-full w-full z-20" aria-hidden="true">
+      <polyline id="hero-laser-line" fill="none" stroke="#f43f5e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0" />
+    </svg>
     <!-- Frame / Artboard -->
     <div class="relative mx-auto max-w-4xl rounded-xl border border-dashed border-indigo-500/40 bg-slate-950/40 p-4 sm:p-6">
       <div class="mb-4 flex items-center justify-between">
@@ -127,7 +133,7 @@
 
         <!-- Sticky Notes Cluster -->
         <div class="lg:col-span-5 grid grid-cols-2 gap-3 sm:gap-4">
-          <div class="-rotate-2 rounded-lg border border-amber-300/30 bg-amber-300/95 p-3.5 text-slate-900 shadow-lg">
+          <div data-sandbox-sticky class="-rotate-2 cursor-grab active:cursor-grabbing rounded-lg border border-amber-300/30 bg-amber-300/95 p-3.5 text-slate-900 shadow-lg touch-none relative z-10">
             <p class="font-hand text-xl leading-snug font-semibold">
               Drop the link &amp; sketch together live!
             </p>
@@ -137,7 +143,7 @@
             </div>
           </div>
 
-          <div class="rotate-2 translate-y-2 rounded-lg border border-emerald-300/30 bg-emerald-300/95 p-3.5 text-slate-900 shadow-lg">
+          <div data-sandbox-sticky class="rotate-2 translate-y-2 cursor-grab active:cursor-grabbing rounded-lg border border-emerald-300/30 bg-emerald-300/95 p-3.5 text-slate-900 shadow-lg touch-none relative z-10">
             <p class="font-hand text-xl leading-snug font-semibold">
               Use Kanban template for Friday retro
             </p>
@@ -177,25 +183,25 @@
     </div>
 
     <!-- Bottom Floating Tool Dock (mirrors main app MainToolbar) -->
-    <div class="mt-6 flex justify-center" aria-hidden="true">
+    <div class="mt-6 flex justify-center relative z-30">
       <div class="inline-flex items-center gap-1 rounded-2xl border border-slate-700/70 bg-slate-900/90 p-1.5 shadow-2xl">
-        <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/30" title="Select">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4">
+        <button type="button" id="sandbox-tool-select" aria-label="Select tool" class="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 cursor-pointer" title="Select">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" aria-hidden="true">
             <path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z" />
           </svg>
-        </span>
-        <span class="flex h-8 w-8 items-center justify-center rounded-xl text-slate-300" title="Pen">
+        </button>
+        <span class="flex h-8 w-8 items-center justify-center rounded-xl text-slate-400" aria-hidden="true" title="Pen">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4">
             <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
           </svg>
         </span>
-        <span class="flex h-8 w-8 items-center justify-center rounded-xl text-slate-300" title="Sticky Note">
+        <span class="flex h-8 w-8 items-center justify-center rounded-xl text-slate-400" aria-hidden="true" title="Sticky Note">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4">
             <path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z" />
             <path d="M15 3v4a2 2 0 0 0 2 2h4" />
           </svg>
         </span>
-        <span class="flex h-8 w-8 items-center justify-center rounded-xl text-slate-300" title="Frame">
+        <span class="flex h-8 w-8 items-center justify-center rounded-xl text-slate-400" aria-hidden="true" title="Frame">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4">
             <line x1="22" x2="2" y1="6" y2="6" />
             <line x1="22" x2="2" y1="18" y2="18" />
@@ -203,12 +209,88 @@
             <line x1="18" x2="18" y1="2" y2="22" />
           </svg>
         </span>
-        <span class="hidden sm:flex h-8 w-8 items-center justify-center rounded-xl text-rose-400" title="Laser">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4">
+        <button type="button" id="sandbox-tool-laser" aria-label="Laser pointer tool" class="flex h-8 w-8 items-center justify-center rounded-xl text-rose-400 hover:bg-slate-800 cursor-pointer" title="Laser">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" aria-hidden="true">
             <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
           </svg>
-        </span>
+        </button>
       </div>
     </div>
   </div>
 </div>
+
+<script>
+  const surface = document.getElementById('hero-sandbox-surface');
+  const laserLine = document.getElementById('hero-laser-line');
+  const selectBtn = document.getElementById('sandbox-tool-select');
+  const laserBtn = document.getElementById('sandbox-tool-laser');
+  let mode: 'select' | 'laser' = 'select';
+  let laserPts: string[] = [];
+  let laserTimer: number | undefined;
+
+  function setSandboxMode(next: 'select' | 'laser') {
+    mode = next;
+    if (selectBtn && laserBtn) {
+      selectBtn.className = next === 'select'
+        ? 'flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 cursor-pointer'
+        : 'flex h-8 w-8 items-center justify-center rounded-xl text-slate-300 hover:bg-slate-800 cursor-pointer';
+      laserBtn.className = next === 'laser'
+        ? 'flex h-8 w-8 items-center justify-center rounded-xl bg-rose-600 text-white shadow-lg shadow-rose-600/30 cursor-pointer'
+        : 'flex h-8 w-8 items-center justify-center rounded-xl text-rose-400 hover:bg-slate-800 cursor-pointer';
+    }
+    if (surface) surface.style.cursor = next === 'laser' ? 'crosshair' : 'default';
+  }
+
+  selectBtn?.addEventListener('click', () => setSandboxMode('select'));
+  laserBtn?.addEventListener('click', () => setSandboxMode('laser'));
+
+  document.querySelectorAll<HTMLElement>('[data-sandbox-sticky]').forEach((card) => {
+    let startX = 0, startY = 0, tx = 0, ty = 0, dragging = false;
+    card.addEventListener('pointerdown', (e) => {
+      if (mode !== 'select') return;
+      dragging = true;
+      startX = e.clientX - tx;
+      startY = e.clientY - ty;
+      card.setPointerCapture(e.pointerId);
+    });
+    card.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      tx = Math.max(-80, Math.min(80, e.clientX - startX));
+      ty = Math.max(-50, Math.min(50, e.clientY - startY));
+      card.style.transform = `translate(${tx}px, ${ty}px)`;
+    });
+    const end = () => { dragging = false; };
+    card.addEventListener('pointerup', end);
+    card.addEventListener('pointercancel', end);
+  });
+
+  if (surface && laserLine) {
+    let drawingLaser = false;
+    surface.addEventListener('pointerdown', (e) => {
+      if (mode !== 'laser') return;
+      drawingLaser = true;
+      laserPts = [];
+      const r = surface.getBoundingClientRect();
+      laserPts.push(`${e.clientX - r.left},${e.clientY - r.top}`);
+    });
+    surface.addEventListener('pointermove', (e) => {
+      if (!drawingLaser || mode !== 'laser') return;
+      const r = surface.getBoundingClientRect();
+      laserPts.push(`${e.clientX - r.left},${e.clientY - r.top}`);
+      if (laserPts.length > 28) laserPts.shift();
+      laserLine.setAttribute('points', laserPts.join(' '));
+      laserLine.setAttribute('opacity', '0.9');
+    });
+    const endLaser = () => {
+      if (!drawingLaser) return;
+      drawingLaser = false;
+      window.clearTimeout(laserTimer);
+      laserTimer = window.setTimeout(() => {
+        laserLine.setAttribute('opacity', '0');
+        laserPts = [];
+      }, 650);
+    };
+    surface.addEventListener('pointerup', endLaser);
+    surface.addEventListener('pointerleave', endLaser);
+  }
+</script>

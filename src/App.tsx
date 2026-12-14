@@ -9,7 +9,15 @@ import { ShortcutsModal } from './components/Modals/ShortcutsModal';
 import { EmojiPickerPopover } from './components/Modals/EmojiPickerPopover';
 import { CommentThreadModal } from './components/Modals/CommentThreadModal';
 import { TemplatesModal } from './components/Modals/TemplatesModal';
+import { BoardsDashboardModal } from './components/Modals/BoardsDashboardModal';
+import { ShareModal } from './components/Modals/ShareModal';
 import { Minimap } from './components/Canvas/Minimap';
+import {
+  BoardRecord,
+  listBoards,
+  upsertBoardRecord,
+  removeBoardRecord,
+} from './services/boardRegistry';
 import { ToolType, ToolProperties, GridType, CanvasElement, ThemeMode } from './types/whiteboard';
 import { alignElements, distributeElements, generateStarterTemplate } from './utils/canvasTools';
 import {
@@ -42,6 +50,7 @@ export function App() {
     canUndo,
     canRedo,
     createNewBoard,
+    switchBoard,
     setElement,
     setBatchElements,
     deleteElement,
@@ -101,6 +110,31 @@ export function App() {
   const [gridType, setGridType] = useState<GridType>('dots');
   const [isShortcutsOpen, setIsShortcutsOpen] = useState<boolean>(false);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState<boolean>(false);
+  const [isBoardsOpen, setIsBoardsOpen] = useState<boolean>(false);
+  const [isShareOpen, setIsShareOpen] = useState<boolean>(false);
+  const [savedBoards, setSavedBoards] = useState<BoardRecord[]>(() => listBoards());
+  const [isReadOnly, setIsReadOnly] = useState<boolean>(() =>
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mode') === 'view'
+  );
+
+  useEffect(() => {
+    const syncMode = () => {
+      setIsReadOnly(new URLSearchParams(window.location.search).get('mode') === 'view');
+    };
+    window.addEventListener('popstate', syncMode);
+    return () => window.removeEventListener('popstate', syncMode);
+  }, []);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    const next = upsertBoardRecord({
+      id: boardId,
+      name: boardName || 'New Whiteboard',
+      updatedAt: Date.now(),
+      elementCount: elements.length,
+    });
+    setSavedBoards(next);
+  }, [boardId, boardName, elements.length, isLoaded]);
   const [snapToObjects, setSnapToObjects] = useState<boolean>(true);
   const [followingClientId, setFollowingClientId] = useState<number | null>(null);
   const [clipboard, setClipboard] = useState<CanvasElement[]>([]);
@@ -402,9 +436,10 @@ export function App() {
     deleteElements,
   ]);
 
-  // Handle image upload from file picker
+  // Handle image upload from file picker or clipboard paste
   const handleUploadImage = useCallback(
     (file: File) => {
+      if (isReadOnly) return;
       const reader = new FileReader();
       reader.onload = (loadEvent) => {
         const src = loadEvent.target?.result as string;
@@ -444,8 +479,40 @@ export function App() {
       };
       reader.readAsDataURL(file);
     },
-    [getNextZIndex, setElement]
+    [getNextZIndex, isReadOnly, setElement]
   );
+
+  // Paste images directly from system clipboard (Ctrl+V / Cmd+V)
+  useEffect(() => {
+    const handlePasteEvent = (e: ClipboardEvent) => {
+      if (isReadOnly) return;
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (
+        activeEl &&
+        (['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName) ||
+          activeEl.isContentEditable)
+      ) {
+        return;
+      }
+
+      const items = e.clipboardData?.items;
+      if (!items) return;
+
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type.startsWith('image/')) {
+          const file = items[i].getAsFile();
+          if (file) {
+            e.preventDefault();
+            handleUploadImage(file);
+            return;
+          }
+        }
+      }
+    };
+
+    window.addEventListener('paste', handlePasteEvent);
+    return () => window.removeEventListener('paste', handlePasteEvent);
+  }, [handleUploadImage, isReadOnly]);
 
   // Update selected element attributes
   const handleUpdateSelected = useCallback(
@@ -527,34 +594,39 @@ export function App() {
         onToggleSnapToObjects={() => setSnapToObjects((prev) => !prev)}
         followingClientId={followingClientId}
         onFollowCollaborator={(clientId) => setFollowingClientId(clientId)}
+        isReadOnly={isReadOnly}
+        onOpenBoards={() => setIsBoardsOpen(true)}
+        onOpenShare={() => setIsShareOpen(true)}
       />
 
       {/* Property Bar for Contextual Styling */}
-      <PropertyBar
-        currentTool={currentTool}
-        toolProperties={toolProperties}
-        theme={theme}
-        onUpdateProperties={(props) => setToolProperties((prev) => ({ ...prev, ...props }))}
-        selectedElements={selectedElements}
-        onUpdateSelected={handleUpdateSelected}
-        onDeleteSelected={handleDeleteSelected}
-        onDuplicateSelected={handleDuplicateSelected}
-        onReorderSelected={handleReorderSelected}
-        onToggleLockSelected={handleToggleLock}
-        onGroupSelected={handleGroupSelected}
-        onUngroupSelected={handleUngroupSelected}
-        onAlignSelected={(alignment) => {
-          const aligned = alignElements(selectedElements, alignment);
-          setBatchElements(aligned);
-        }}
-        onDistributeSelected={(direction) => {
-          const distributed = distributeElements(selectedElements, direction);
-          setBatchElements(distributed);
-        }}
-        onOpenEmojiPicker={(elementId, position) => setActiveEmojiPicker({ elementId, position })}
-        onOpenComments={(elementId) => setActiveCommentElementId(elementId)}
-        commentCount={selectedCommentCount}
-      />
+      {!isReadOnly && (
+        <PropertyBar
+          currentTool={currentTool}
+          toolProperties={toolProperties}
+          theme={theme}
+          onUpdateProperties={(props) => setToolProperties((prev) => ({ ...prev, ...props }))}
+          selectedElements={selectedElements}
+          onUpdateSelected={handleUpdateSelected}
+          onDeleteSelected={handleDeleteSelected}
+          onDuplicateSelected={handleDuplicateSelected}
+          onReorderSelected={handleReorderSelected}
+          onToggleLockSelected={handleToggleLock}
+          onGroupSelected={handleGroupSelected}
+          onUngroupSelected={handleUngroupSelected}
+          onAlignSelected={(alignment) => {
+            const aligned = alignElements(selectedElements, alignment);
+            setBatchElements(aligned);
+          }}
+          onDistributeSelected={(direction) => {
+            const distributed = distributeElements(selectedElements, direction);
+            setBatchElements(distributed);
+          }}
+          onOpenEmojiPicker={(elementId, position) => setActiveEmojiPicker({ elementId, position })}
+          onOpenComments={(elementId) => setActiveCommentElementId(elementId)}
+          commentCount={selectedCommentCount}
+        />
+      )}
 
       {/* Main Interactive Canvas */}
       <Whiteboard
@@ -592,6 +664,7 @@ export function App() {
         onToggleReaction={toggleReaction}
         onOpenEmojiPicker={(elementId, position) => setActiveEmojiPicker({ elementId, position })}
         onOpenComments={(elementId) => setActiveCommentElementId(elementId)}
+        readOnly={isReadOnly}
       />
 
       {/* Radar Minimap */}
@@ -609,11 +682,33 @@ export function App() {
       />
 
       {/* Main Toolbar */}
-      <MainToolbar
-        currentTool={currentTool}
+      {!isReadOnly && (
+        <MainToolbar
+          currentTool={currentTool}
+          theme={theme}
+          onSelectTool={setCurrentTool}
+          onUploadImage={handleUploadImage}
+        />
+      )}
+
+      {/* My Local Boards Dashboard Modal */}
+      <BoardsDashboardModal
+        isOpen={isBoardsOpen}
+        onClose={() => setIsBoardsOpen(false)}
+        boards={savedBoards}
+        currentBoardId={boardId}
+        onSelectBoard={(id) => switchBoard(id)}
+        onDeleteBoard={(id) => setSavedBoards(removeBoardRecord(id))}
+        onNewBoard={createNewBoard}
         theme={theme}
-        onSelectTool={setCurrentTool}
-        onUploadImage={handleUploadImage}
+      />
+
+      {/* Share Modal (Edit & View-Only links) */}
+      <ShareModal
+        isOpen={isShareOpen}
+        onClose={() => setIsShareOpen(false)}
+        boardId={boardId}
+        theme={theme}
       />
 
       {/* Shortcuts & Gestures Modal */}

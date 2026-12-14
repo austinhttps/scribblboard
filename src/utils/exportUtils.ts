@@ -1,5 +1,4 @@
 import Konva from 'konva';
-import { jsPDF } from 'jspdf';
 import { CanvasElement } from '../types/whiteboard';
 
 export interface ExportOptions {
@@ -104,9 +103,12 @@ export function exportStageToJPG(stage: Konva.Stage, options: ExportOptions = {}
 }
 
 /**
- * Export Whiteboard to PDF Document
+ * Export Whiteboard to PDF Document (dynamically loads jsPDF on demand)
  */
-export function exportStageToPDF(stage: Konva.Stage, options: { fileName?: string; title?: string; theme?: 'dark' | 'light' } = {}) {
+export async function exportStageToPDF(
+  stage: Konva.Stage,
+  options: { fileName?: string; title?: string; theme?: 'dark' | 'light' } = {}
+): Promise<void> {
   const { fileName = `whiteboard-${Date.now()}.pdf`, theme: _theme = 'dark' } = options;
 
   const dataURL = stage.toDataURL({
@@ -119,6 +121,7 @@ export function exportStageToPDF(stage: Konva.Stage, options: { fileName?: strin
   const stageHeight = stage.height();
   const orientation = stageWidth >= stageHeight ? 'landscape' : 'portrait';
 
+  const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF({
     orientation,
     unit: 'pt',
@@ -302,7 +305,7 @@ export function exportBoard(format: BoardExportFormat, ctx: BoardExportContext):
       break;
     case 'pdf':
       if (ctx.stage) {
-        exportStageToPDF(ctx.stage, {
+        void exportStageToPDF(ctx.stage, {
           fileName: `${baseName}-document.pdf`,
           title: ctx.boardName,
           theme: ctx.theme,

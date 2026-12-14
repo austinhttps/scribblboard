@@ -60,11 +60,12 @@ interface WhiteboardProps {
   onToggleReaction: (elementId: string, emoji: string) => void;
   onOpenEmojiPicker: (elementId: string, position: { x: number; y: number }) => void;
   onOpenComments: (elementId: string) => void;
+  readOnly?: boolean;
 }
 
 interface InlineEditingState {
   id: string;
-  type: 'sticky' | 'text';
+  type: 'sticky' | 'text' | 'rect' | 'circle' | 'arrow';
   x: number;
   y: number;
   width: number;
@@ -157,6 +158,7 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
   onToggleReaction,
   onOpenEmojiPicker,
   onOpenComments,
+  readOnly = false,
 }) => {
   const [stagePos, setStagePos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [stageScale, setStageScale] = useState<number>(1);
@@ -172,6 +174,8 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
   // Drawing state
   const isDrawing = useRef<boolean>(false);
   const [newShape, setNewShape] = useState<CanvasElement | null>(null);
+  const lastTouchDistRef = useRef<number | null>(null);
+  const lastTouchCenterRef = useRef<{ x: number; y: number } | null>(null);
 
   // Active connector snap target
   const [activeSnapAnchor, setActiveSnapAnchor] = useState<ConnectorPoint | null>(null);
@@ -405,8 +409,8 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
       commitInlineEdit();
     }
 
-    // Spacebar Pan or Hand Tool Pan
-    if (isSpacePressed || currentTool === 'pan' || (e.evt as MouseEvent).button === 1) {
+    // Spacebar Pan or Hand Tool Pan (also default pan in readOnly mode)
+    if (isSpacePressed || currentTool === 'pan' || readOnly || (e.evt as MouseEvent).button === 1) {
       if (followingClientId && onBreakFollow) {
         onBreakFollow();
       }
@@ -657,6 +661,57 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
         radiusY: Math.max(2, ry),
       });
     }
+  };
+
+  // Touch handlers supporting two-finger pinch-to-zoom & pan
+  const handleTouchMove = (e: Konva.KonvaEventObject<TouchEvent>) => {
+    const touches = e.evt.touches;
+    if (touches.length === 2) {
+      e.evt.preventDefault();
+      isDrawing.current = false;
+      setNewShape(null);
+
+      const stage = stageRef.current;
+      if (!stage) return;
+
+      const t1 = { x: touches[0].clientX, y: touches[0].clientY };
+      const t2 = { x: touches[1].clientX, y: touches[1].clientY };
+      const dist = Math.hypot(t2.x - t1.x, t2.y - t1.y);
+      const center = { x: (t1.x + t2.x) / 2, y: (t1.y + t2.y) / 2 };
+
+      if (!lastTouchDistRef.current || !lastTouchCenterRef.current) {
+        lastTouchDistRef.current = dist;
+        lastTouchCenterRef.current = center;
+        return;
+      }
+
+      const oldScale = stage.scaleX();
+      const newScale = Math.min(Math.max(oldScale * (dist / lastTouchDistRef.current), 0.1), 5);
+      const pointTo = {
+        x: (center.x - stage.x()) / oldScale,
+        y: (center.y - stage.y()) / oldScale,
+      };
+      const dx = center.x - lastTouchCenterRef.current.x;
+      const dy = center.y - lastTouchCenterRef.current.y;
+
+      setStageScale(newScale);
+      setStagePos({
+        x: center.x - pointTo.x * newScale + dx,
+        y: center.y - pointTo.y * newScale + dy,
+      });
+
+      lastTouchDistRef.current = dist;
+      lastTouchCenterRef.current = center;
+      return;
+    }
+
+    handleMouseMove(e);
+  };
+
+  const handleTouchEnd = () => {
+    lastTouchDistRef.current = null;
+    lastTouchCenterRef.current = null;
+    handleMouseUp();
   };
 
   // Mouse Up / Touch End
@@ -965,8 +1020,9 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
 
   // Inline editing initiation
   const handleStartEditing = (id: string, box: any) => {
+    if (readOnly) return;
     const el = elements.find((item) => item.id === id);
-    if (!el) return;
+    if (!el || el.locked) return;
 
     if (el.type === 'sticky') {
       setEditingItem({
@@ -992,6 +1048,30 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
         fontSize: el.fontSize,
         fill: el.fill,
       });
+    } else if (el.type === 'rect' || el.type === 'circle') {
+      setEditingItem({
+        id: el.id,
+        type: el.type,
+        x: box.x,
+        y: box.y,
+        width: box.width,
+        height: box.height,
+        text: el.text || '',
+        fontSize: el.fontSize || 16,
+        fill: el.textColor || '#f8fafc',
+      });
+    } else if (el.type === 'arrow') {
+      setEditingItem({
+        id: el.id,
+        type: 'arrow',
+        x: box.x,
+        y: box.y,
+        width: box.width,
+        height: box.height,
+        text: el.label || '',
+        fontSize: 13,
+        fill: '#f8fafc',
+      });
     }
   };
 
@@ -1009,6 +1089,16 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
         onSetElement({
           ...existing,
           text: editingItem.text || 'Text',
+        });
+      } else if (existing.type === 'rect' || existing.type === 'circle') {
+        onSetElement({
+          ...existing,
+          text: editingItem.text.trim() || undefined,
+        });
+      } else if (existing.type === 'arrow') {
+        onSetElement({
+          ...existing,
+          label: editingItem.text.trim() || undefined,
         });
       }
     }
@@ -1436,9 +1526,15 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onTouchStart={handleMouseDown}
-        onTouchMove={handleMouseMove}
-        onTouchEnd={handleMouseUp}
-        onContextMenu={handleContextMenu}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onContextMenu={(e) => {
+          if (readOnly) {
+            e.evt.preventDefault();
+            return;
+          }
+          handleContextMenu(e);
+        }}
       >
         {/* Layer 1: Static Background Grid (listening={false} isolates dot redraws) */}
         <Layer id="grid-layer" listening={false}>

@@ -127,6 +127,7 @@ export const PropertyBar: React.FC<PropertyBarProps> = ({
   const showLineControls =
     ['pen', 'arrow', 'line'].includes(currentTool) ||
     (hasSelection && ['pen', 'arrow', 'line'].includes(primarySelected?.type || ''));
+  const showArrowRouting = hasSelection && primarySelected?.type === 'arrow';
 
   if (!hasSelection && currentTool === 'select') {
     return null;
@@ -134,7 +135,7 @@ export const PropertyBar: React.FC<PropertyBarProps> = ({
 
   return (
     <div
-      className={`fixed top-20 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center gap-3 backdrop-blur-md border px-4 py-2 rounded-2xl shadow-xl transition-colors ${
+      className={`fixed top-20 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center gap-3 max-w-[calc(100vw-1rem)] overflow-x-auto overscroll-x-contain backdrop-blur-md border px-4 py-2 rounded-2xl shadow-xl transition-colors ${
         isDark
           ? 'bg-slate-900/90 border-slate-700/70 text-slate-200'
           : 'bg-white/90 border-slate-200 text-slate-800'
@@ -562,6 +563,36 @@ export const PropertyBar: React.FC<PropertyBarProps> = ({
                   }`}
                 >
                   {width}px
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Arrow Routing Selector */}
+      {showArrowRouting && (
+        <div className={`flex items-center gap-1.5 border-l pl-3 ${isDark ? 'border-slate-700/60' : 'border-slate-200'}`}>
+          <span className={`text-xs font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Route:</span>
+          <div className={`flex items-center gap-1 p-0.5 rounded-lg ${isDark ? 'bg-slate-800' : 'bg-slate-100'}`}>
+            {(['straight', 'elbow'] as const).map((mode) => {
+              const currentRouting = (primarySelected as any)?.routing || 'straight';
+              const isSelected = currentRouting === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => onUpdateSelected({ routing: mode } as any)}
+                  aria-pressed={isSelected}
+                  className={`px-2 py-1 text-xs rounded font-medium capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                    isSelected
+                      ? 'bg-indigo-600 text-white shadow'
+                      : isDark
+                      ? 'text-slate-400 hover:text-white'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {mode}
                 </button>
               );
             })}
