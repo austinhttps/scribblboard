@@ -30,7 +30,9 @@ export interface BoardAdapters {
  * Production browser adapters using y-indexeddb + y-websocket.
  */
 export function createBrowserYjsAdapters(
-  wsUrl: string = 'wss://demos.yjs.dev/ws'
+  wsUrl: string = (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_YJS_WS_URL) ||
+    'wss://demos.yjs.dev/ws',
+  readOnly: boolean = false
 ): BoardAdapters {
   return {
     createPersistence(boardId: string, doc: Y.Doc): PersistenceAdapter {
@@ -48,6 +50,7 @@ export function createBrowserYjsAdapters(
     createSync(boardId: string, doc: Y.Doc, localUser: { name: string; color: string }): SyncAdapter {
       const provider = new WebsocketProvider(wsUrl, `collab-board-v3-${boardId}`, doc, {
         connect: true,
+        params: readOnly ? { mode: 'view' } : undefined,
       });
 
       provider.awareness.setLocalStateField('user', {
