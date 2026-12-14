@@ -26,6 +26,8 @@ import {
   Magnet,
   MoreHorizontal,
   X,
+  FolderOpen,
+  Eye,
 } from 'lucide-react';
 import Konva from 'konva';
 import { GridType, CanvasElement, Collaborator, ThemeMode } from '../../types/whiteboard';
@@ -63,6 +65,9 @@ interface HeaderProps {
   onToggleSnapToObjects?: () => void;
   followingClientId?: number | null;
   onFollowCollaborator?: (clientId: number | null) => void;
+  isReadOnly?: boolean;
+  onOpenBoards?: () => void;
+  onOpenShare?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -93,6 +98,9 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleSnapToObjects,
   followingClientId,
   onFollowCollaborator,
+  isReadOnly = false,
+  onOpenBoards,
+  onOpenShare,
 }) => {
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
@@ -318,38 +326,64 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         </div>
 
+        {/* View-Only Indicator */}
+        {isReadOnly && (
+          <div className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
+            <Eye className="w-3 h-3" aria-hidden="true" />
+            <span>View-only</span>
+          </div>
+        )}
+
         {/* Share Link Button */}
         <button
-          onClick={handleCopyLink}
-          className={`flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-xl transition-colors shadow-sm ${
+          type="button"
+          onClick={() => (onOpenShare ? onOpenShare() : handleCopyLink())}
+          className={`flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-xl transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
             copiedLink
               ? 'bg-emerald-600 text-white'
               : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-indigo-600/20'
           }`}
-          title="Copy board URL to share and collaborate live"
+          title="Share Edit or View-Only link"
         >
           {copiedLink ? (
             <>
-              <Check className="w-3.5 h-3.5" /> Link Copied!
+              <Check className="w-3.5 h-3.5" aria-hidden="true" /> Link Copied!
             </>
           ) : (
             <>
-              <Share2 className="w-3.5 h-3.5" /> Share
+              <Share2 className="w-3.5 h-3.5" aria-hidden="true" /> Share
             </>
           )}
         </button>
 
+        {/* My Boards Dashboard Button */}
+        {onOpenBoards && (
+          <button
+            type="button"
+            onClick={onOpenBoards}
+            className={`hidden sm:flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-xl border transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+              isDark
+                ? 'text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 border-slate-700/60'
+                : 'text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border-slate-300'
+            }`}
+            title="View saved local boards"
+          >
+            <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" /> Boards
+          </button>
+        )}
+
         {/* New Board Button */}
         <button
+          type="button"
           onClick={onNewBoard}
-          className={`flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-xl border transition-colors shadow-sm ${
+          className={`flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-xl border transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
             isDark
               ? 'text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 border-slate-700/60'
               : 'text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border-slate-300'
           }`}
           title="Create a fresh whiteboard with a new unique URL"
         >
-          <Plus className="w-3.5 h-3.5" /> New Board
+          <Plus className="w-3.5 h-3.5" aria-hidden="true" /> New Board
         </button>
 
         {/* Live WebRTC Sync Status & Collaborators */}

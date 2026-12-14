@@ -123,3 +123,28 @@ export function updateAttachedConnectors(
 
   return updatedElements;
 }
+
+/**
+ * Convert a 2-point arrow `[x1, y1, x2, y2]` into a clean 4-segment orthogonal elbow path.
+ */
+export function computeElbowPoints(points: number[]): number[] {
+  if (points.length < 4) return points;
+  const x1 = points[0];
+  const y1 = points[1];
+  const x2 = points[points.length - 2];
+  const y2 = points[points.length - 1];
+  const midX = (x1 + x2) / 2;
+  return [x1, y1, midX, y1, midX, y2, x2, y2];
+}
+
+/**
+ * Compute the visual midpoint of an arrow (handles both straight and elbow point arrays).
+ */
+export function getArrowMidpoint(points: number[]): { x: number; y: number } {
+  if (points.length < 4) return { x: 0, y: 0 };
+  const x1 = points[0];
+  const y1 = points[1];
+  const x2 = points[points.length - 2];
+  const y2 = points[points.length - 1];
+  return { x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
+}

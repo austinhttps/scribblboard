@@ -8,4 +8,15 @@ export default defineConfig({
     port: 3000,
     open: false,
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          konva: ['konva', 'react-konva'],
+          yjs: ['yjs', 'y-indexeddb', 'y-websocket', 'y-webrtc'],
+          lucide: ['lucide-react'],
+        },
+      },
+    },
+  },
 });

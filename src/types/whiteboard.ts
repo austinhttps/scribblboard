@@ -78,6 +78,9 @@ export interface RectElement extends BaseElement {
   stroke: string;
   strokeWidth: number;
   cornerRadius?: number;
+  text?: string;
+  fontSize?: number;
+  textColor?: string;
 }
 
 export interface CircleElement extends BaseElement {
@@ -87,6 +90,9 @@ export interface CircleElement extends BaseElement {
   fill: string;
   stroke: string;
   strokeWidth: number;
+  text?: string;
+  fontSize?: number;
+  textColor?: string;
 }
 
 export interface ArrowElement extends BaseElement {
@@ -98,6 +104,8 @@ export interface ArrowElement extends BaseElement {
   pointerWidth?: number;
   startBinding?: ElementBinding;
   endBinding?: ElementBinding;
+  label?: string;
+  routing?: 'straight' | 'elbow';
 }
 
 export interface LineElement extends BaseElement {
