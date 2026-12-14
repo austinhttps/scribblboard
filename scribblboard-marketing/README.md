@@ -39,3 +39,5 @@ Configure the following CNAME records with your DNS provider:
 
 - `CNAME` `app.board` -> `cname.vercel-dns.com`
 - `CNAME` `board` -> `cname.vercel-dns.com`
+
+  - `PUBLIC_CF_ANALYTICS_TOKEN` (optional): Cloudflare Web Analytics token
