@@ -52,14 +52,16 @@ export function resolveDragMoveSnap(
 
   const tempEl: CanvasElement = { ...draggedElement, x: rawPos.x, y: rawPos.y };
   const draggedBounds = computeElementBounds(tempEl);
+  const offsetX = rawPos.x - draggedBounds.minX;
+  const offsetY = rawPos.y - draggedBounds.minY;
   const otherEls = elements.filter(
     (item) => item.id !== draggedElement.id && !participatingIds.has(item.id)
   );
   const snap = calculateSnapping(draggedBounds, otherEls, threshold);
 
   return {
-    x: snap.snappedX ?? rawPos.x,
-    y: snap.snappedY ?? rawPos.y,
+    x: snap.snappedX !== undefined ? snap.snappedX + offsetX : rawPos.x,
+    y: snap.snappedY !== undefined ? snap.snappedY + offsetY : rawPos.y,
     guides: snap.guides,
   };
 }

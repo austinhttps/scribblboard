@@ -921,9 +921,21 @@ export const Whiteboard: React.FC<WhiteboardProps> = ({
         targetY = snapped.y;
         e.target.y(targetY);
       }
-      setAlignmentGuides(snapped.guides);
+      setAlignmentGuides((prev) => {
+        if (
+          prev.length === snapped.guides.length &&
+          prev.every(
+            (g, i) =>
+              g.points.length === snapped.guides[i].points.length &&
+              g.points.every((pt, j) => pt === snapped.guides[i].points[j])
+          )
+        ) {
+          return prev;
+        }
+        return snapped.guides;
+      });
     } else {
-      setAlignmentGuides([]);
+      setAlignmentGuides((prev) => (prev.length === 0 ? prev : []));
     }
 
     const dx = targetX - leaderInitial.nodeInitialPos.x;

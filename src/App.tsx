@@ -554,6 +554,19 @@ export function App() {
     [selectedElements, setElement]
   );
 
+  const handleUpdateViewport = useCallback(
+    (vp: { x: number; y: number; scale: number }) => {
+      setCanvasViewport((prev) => {
+        if (prev.x === vp.x && prev.y === vp.y && prev.scale === vp.scale) {
+          return prev;
+        }
+        return { ...prev, ...vp };
+      });
+      updateViewport(vp);
+    },
+    [updateViewport]
+  );
+
   const isDark = theme === 'dark';
 
   const selectedCommentCount = selectedElements.length === 1
@@ -653,10 +666,7 @@ export function App() {
         onPasteElements={handlePaste}
         collaborators={collaborators}
         onUpdateCursor={updateCursor}
-        onUpdateViewport={(vp) => {
-          setCanvasViewport((prev) => ({ ...prev, ...vp }));
-          updateViewport(vp);
-        }}
+        onUpdateViewport={handleUpdateViewport}
         onUpdateLaserTrail={updateLaserTrail}
         snapToObjects={snapToObjects}
         followingClientId={followingClientId}
